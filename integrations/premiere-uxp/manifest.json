@@ -1,0 +1,30 @@
+{
+  "id": "tv.bangon.postproduction.uxp",
+  "name": "Bang On Post-Production Bridge",
+  "version": "0.1.0",
+  "main": "index.html",
+  "manifestVersion": 5,
+  "host": [
+    {
+      "app": "premierepro",
+      "minVersion": "25.0.0"
+    }
+  ],
+  "entrypoints": [
+    {
+      "type": "panel",
+      "id": "bangon.panel",
+      "label": { "default": "Bang On Studio" },
+      "minimumSize": { "width": 300, "height": 420 },
+      "maximumSize": { "width": 800, "height": 1400 },
+      "preferredDockedSize": { "width": 360, "height": 640 },
+      "preferredFloatingSize": { "width": 420, "height": 680 }
+    }
+  ],
+  "requiredPermissions": {
+    "network": {
+      "domains": ["http://127.0.0.1:4000", "http://localhost:4000"]
+    },
+    "localFileSystem": "fullAccess"
+  }
+}

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Bang On Studio — Premiere Pro UXP</title>
+  <style>
+    body { background: #0C1220; color: #F4F7FB; font-family: -apple-system, sans-serif; padding: 14px; font-size: 12px; }
+    h1 { font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; color: #38BDF8; margin: 0 0 10px; }
+    input, select, button { width: 100%; box-sizing: border-box; margin-bottom: 8px; padding: 6px 8px; border-radius: 5px; border: 1px solid #243047; background: #121A2B; color: #F4F7FB; }
+    button { background: #38BDF8; color: #070A12; font-weight: 700; cursor: pointer; border: none; }
+    button.secondary { background: #1E293B; color: #E2E8F0; }
+    #log { background: #070A12; border: 1px solid #1E293B; padding: 8px; border-radius: 5px; font-family: monospace; font-size: 11px; max-height: 220px; overflow-y: auto; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Bang On Studio Bridge</h1>
+  <input id="apiUrl" value="http://127.0.0.1:4000" placeholder="Bang On API URL" />
+  <input id="token" type="password" placeholder="Session Bearer Token" />
+  <input id="versionId" placeholder="Video Version ID (e.g. ver-xxxx)" />
+  <button id="syncMarkers">Import Review Notes as Sequence Markers</button>
+  <button id="inspectSeq" class="secondary">Inspect Active Sequence Info</button>
+  <div id="log">Ready. Load via Adobe UXP Developer Tool.</div>
+  <script src="index.js"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# Core worker runs with Python 3.12+ stdlib + system FFmpeg/ffprobe/whisper-cli (zero mandatory pip deps!)
+# Optional enhanced local AI/CV packages (install into APFS venv with Python 3.12):
+# opencv-python>=4.10.0
+# mediapipe>=0.10.14
+# faster-whisper>=1.1.0

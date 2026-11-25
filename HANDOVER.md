@@ -1,24 +1,34 @@
 # Handover — Current Project State
 
 **Last Updated:** 2026-11-25
-**Current Stage:** Stage 1 Complete → Starting Stage 2 (App Scaffold, DB, Auth, Core Post-Production Platform)
+**Current Stage:** Stages 1–7 Core Platform Implemented, Built, and Verified Passing (7/7 E2E Tests Green)
 
-## What Is Done
-- Environment verified: Apple M4 (16 GB RAM), macOS arm64, Node `v24.21.0`, npm `11.19.0`, Python `3.12.16` & `3.14.7`, FFmpeg `9.0.1` (`videotoolbox`), `whisper.cpp`, `llama.cpp`, `sqlite3 3.54.0`, `gh` CLI.
-- Discovered `/Volumes/PortableSSD` is **exFAT (1 MB blocks)** — reference repos placed safely on APFS at `/Users/libanalijama/.gemini/antigravity/scratch/bang-on-references` (REA at `/Users/libanalijama/.gemini/antigravity/scratch/REA`).
-- Read-only inspection of `/Volumes/PortableSSD/Bang On Back Office/content/01-shows.json` ensured exact show/edition alignment (`Correct Me If I'm Wrong` + `Sports`/`Internet`/`Music` editions, `The Game In Question`, `The Auction`, `Louder in Court`).
-- Official Bang On logos copied to `apps/web/public/brand/`.
-- All 15 persistent documentation files created and synced with the Gamified UI/UX + Clip Factory requirement.
+## What Is Built & Verified Working
+1. **Backend API (`apps/api`):**
+   - 34-table relational schema (`db/migrations/sqlite/001_initial.sql` + `db/migrations/postgres/001_initial.sql`).
+   - Authentication (`scrypt` + HTTP-only cookies + Bearer tokens), 7-role backend RBAC (`admin`, `producer`, `camera_crew`, `editor`, `reviewer`, `publisher`, `external_collaborator`), immutable activity & approval audit trails, real-time SSE feed (`/api/events`).
+   - Full endpoints for Dashboard + Real-Data Gamification Engine, Shows/Editions/Seasons/Configurable Templates, Episodes & Permanent Workspaces, AI Agent Editing Briefs, Footage Handover & SHA-256 Verification, NAS Folder Auto-Creator, Authenticated HTTP 206 Media Streaming, Frame.io Review (comments, replies, normalized Canvas annotations, immutable versions, approvals, expiring external share links, Premiere Pro marker JSON), Clip Factory & Durable Lease-Recovered Job Queue, Packaging & Multi-Version Thumbnails, Publishing Calendar (approved-only gate, idempotency, manual & API workflows), Analytics (24h/7d/30d/90d, Outlier Score, Streaks, Records).
+2. **Local / NAS Media & Clip Factory Worker (`services/media-worker/worker.py`):**
+   - Outbound-authenticated HTTP polling (`X-Worker-Token`), never exposes NAS publicly.
+   - Real FFmpeg 9 + Apple VideoToolbox / `libx264` proxy transcoding, audio extraction, `whisper.cpp` / FFmpeg VAD transcription, show-specific multimodal highlight detection, 4-mode reframing (`active_speaker`, `split_2up` for 2-presenter shows, `panel_safe` for 7-person panel shows, `manual_crop`), and zero-royalty ASS karaoke captions + official Bang On logo overlay.
+3. **Gamified Studio Web UI (`apps/web`):**
+   - Built with React 19 + Vite 6 + Tailwind v4 (`dist/` compiled cleanly in 1.80s, served directly by `apps/api` at `http://127.0.0.1:4000` or Vite dev on `:5173`).
+   - Football Manager × EA Sports FC × Valorant × Frame.io design system with authentic Bang On & CMIIW logos, show color identities, 8-node Interactive Progression Map, Clip Factory stage telemetry & rating cards, Frame.io Cinema Review theatre with Canvas markup & side-by-side compare, and toggleable animations & optional Web Audio SFX.
+4. **Premiere Pro UXP Plugin (`integrations/premiere-uxp`):** Starter panel ready to load via Adobe UXP Developer Tool.
+5. **Verified Tests (`npm test`):** All 7 E2E tests (Tests 1–7) passed on Apple M4 with real FFmpeg synthesis & real Python worker execution.
 
-## Immediate Next Steps
-1. Scaffold workspace (`apps/api`, `apps/web`, `services/media-worker`, `integrations/premiere-uxp`), with APFS runtime cache symlink (`~/.bangon-postprod-runtime`) so `node_modules` doesn't waste exFAT blocks.
-2. Implement 34-table SQLite (`node:sqlite`) & PostgreSQL migrations, auth/RBAC, and complete backend REST/SSE API.
-3. Implement Python + FFmpeg `media-worker` (NAS folder creation, `ffprobe`, SHA-256, proxy transcoding, and full Clip Factory pipeline).
-4. Build the Gamified React 19 + Tailwind v4 studio UI across all 12 navigation pages + Episode Workspace + Frame.io Cinema Review + Clip Factory + Clip Editor.
-5. Run automated E2E tests (Tests 1–7) with real FFmpeg video synthesis for 2-presenter & multi-person panel shows, update `TESTING.md`/`CHANGELOG.md`/`HANDOVER.md`, and commit.
+## How to Run Locally Right Now
+- **Option A (One-click macOS):** Double-click `Start Post Production.command` → opens `http://127.0.0.1:4000` (with built UI, API, SQLite DB, and live Media Worker).
+- **Option B (Developer hot-reload):** `npm run dev` → Web on `http://localhost:5173`, API on `http://127.0.0.1:4000`, Worker polling in terminal.
+- **Dev Login:** `liban@bangon.tv` / `BangOn2026!` (plus quick role-switcher on login screen).
 
-## Known Technical Risks & Mitigations
-- **exFAT 1 MB allocation unit on SSD:** Mitigated by keeping `node_modules`/runtime data on APFS cache symlink (`~/.bangon-postprod-runtime/`) while keeping clean source code in git on `/Volumes/PortableSSD/Bang on post production`.
-- **No local Docker/Postgres/Redis on host Mac:** Mitigated via dual-engine DB adapter (`node:sqlite` locally, PostgreSQL DDL ready for cloud) and durable DB-backed job queue (`processing_jobs` with lease recovery).
-- **Whisper GGML weights not yet downloaded locally:** `media-worker` supports `whisper-cli` (when GGML model present), `faster-whisper`, or cloud Whisper API, and includes a transparent FFmpeg silence/VAD energy speech-segmenter fallback so testing works offline without blocking on multi-GB downloads or paid APIs.
-- **Social API app reviews (TikTok/Meta/YouTube):** Built clean OAuth adapter structure + first-class Manual Publishing workflow so Day-1 publishing works honestly without faking API success.
+## Recommended Next Upgrades (Prioritized)
+1. **Enable Full Local Metal Speech-to-Text (`whisper.cpp`):** Download `ggml-base.en.bin` (or `ggml-medium.en.bin`) into `~/.bangon-postprod-runtime/models/` and set `WHISPER_MODEL_PATH` in `.env` — `worker.py` already integrates `whisper-cli -ojf` with word-level timestamps!
+2. **Enable Optional OpenCV/MediaPipe Face Tracking:** Install `opencv-python` & `mediapipe` in a Python 3.12 APFS venv (`~/.bangon-postprod-runtime/venv`) to upgrade `active_speaker` mode from center-weighted crop to per-frame EMA face-box tracking.
+3. **Optional Local/Cloud LLM Highlight Selection:** Point `AI_PROVIDER=local_llama` (using Homebrew's already-installed `llama-server`) or configure `AI_PROVIDER=anthropic|openai|gemini|openrouter` with a BYO API key in `.env` (requires user approval before any paid API usage).
+4. **Live Social Platform OAuth & PostgreSQL Cloud Deployment:** Wire Google OAuth client secrets for YouTube Data/Analytics v3, submit TikTok/Meta app reviews for direct Reels/TikTok posting, and switch `DATABASE_ENGINE=postgres` with `db/migrations/postgres/001_initial.sql` when deploying to a cloud server alongside the studio NAS worker.
+5. **External Share Link Guest Page:** `/api/share/:token` backend is live and tested; add a dedicated unauthenticated guest route in `App.tsx` when `?shareToken=...` is present in the browser URL.
+
+## Known Notes
+- `node_modules` is currently installed in the repo root (only 178 packages). If exFAT disk space becomes tight when adding future packages, consider moving `node_modules` into an APFS sparsebundle matching Bang On Back Office's pattern.
+- Reference repositories remain outside this repo at `/Users/libanalijama/.gemini/antigravity/scratch/bang-on-references` (REA at `/Users/libanalijama/.gemini/antigravity/scratch/REA`).

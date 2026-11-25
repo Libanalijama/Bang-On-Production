@@ -2,10 +2,21 @@
 
 All notable changes to the Bang On Post-Production Management Platform are documented here.
 
+## [0.2.0] — 2026-11-25
+
+### Added
+- **Full Backend API (`apps/api`):** Node 24 + TypeScript + Fastify server with canonical 34-table SQLite (`node:sqlite`) & PostgreSQL 16 migrations, scrypt session/Bearer auth, backend-enforced 7-role RBAC, SSE live event hub, durable job queue with lease crash recovery, authenticated HTTP 206 Byte-Range media streaming, Frame.io review/annotations/version stack/expiring share link APIs, Premiere Pro UXP marker JSON export, Clip Factory orchestration, packaging/thumbnail versioning, approved-only publishing calendar with idempotency, analytics snapshots, and real-data gamification engine.
+- **Local / NAS Media & Clip Factory Worker (`services/media-worker/worker.py`):** Outbound-authenticated Python + FFmpeg worker supporting Apple Silicon VideoToolbox hardware encoding (with automatic `libx264` CPU fallback), proxy transcoding, `whisper.cpp` Metal / VAD transcription, show-specific multimodal highlight scoring, 4-mode reframing (`active_speaker`, `split_2up`, `panel_safe`, `manual_crop`), and zero-royalty ASS karaoke captions + official Bang On logo overlay.
+- **Gamified Studio Web Application (`apps/web`):** React 19 + Vite 6 + Tailwind v4 desktop-first dark-navy/charcoal studio across all 12 navigation pages (`Dashboard`, `Shows`, `Episodes` + permanent `EpisodeWorkspace` with 8-node Interactive Progression Map, `My Tasks`, `Media Library`, `Editing`, Frame.io-style `Reviews` with Canvas drawing & side-by-side version compare, `Short-Form Studio / Clip Factory` with live pipeline telemetry & Clip Editor, `Publishing Calendar`, `Analytics`, `Team`, `Settings`) plus configurable animations & Web Audio tactical SFX.
+- **Adobe Premiere Pro UXP Integration (`integrations/premiere-uxp`):** Starter UXP panel importing Bang On review notes onto active sequences as Premiere Pro timeline markers.
+- **Automated E2E Test Suite (`apps/api/src/tests/e2e.test.ts`):** All 7 end-to-end tests verified passing against real FFmpeg media, real Python worker, real RBAC denials, and real crash recovery.
+- **macOS Double-Click Launcher (`Start Post Production.command`):** One-click local startup running migrations, seed, media worker, and built studio at `http://127.0.0.1:4000`.
+
+### Fixed
+- Fixed FFmpeg `split_2up` 9:16 filtergraph divider to use `pad` (`958 + 4 + 958 = 1920`) instead of unbounded `color=` generator.
+- Enforced immediate `FileNotFoundError` in `worker.py` when an explicitly specified `sourceAbsPath` is missing on disk.
+
 ## [0.1.0] — 2026-11-25
 
 ### Added
-- Completed Stage 1 research across 9 commercial platforms (Frame.io V4, OpusClip, Iconik, Dropbox Replay, Kitsu, Metricool, Viewstats, YouTube Studio, Adobe Premiere Pro UXP) and audited all 19 open-source reference repositories (licence compliance verified; `mutonby/openshorts` noted disabled/403; Remotion avoided for core rendering due to >3-employee commercial license).
-- Copied official Bang On Entertainment and Correct Me If I'm Wrong edition logos into `apps/web/public/brand/`.
-- Authored all 15 persistent project documentation files (`README.md`, `AGENTS.md`, `PROJECT_CONTEXT.md`, `PRODUCT_SPECIFICATION.md`, `RESEARCH_REPORT.md`, `REFERENCE_REPOSITORIES.md`, `ARCHITECTURE.md`, `DATABASE_SCHEMA.md`, `DESIGN_SYSTEM.md`, `DEVELOPMENT_ROADMAP.md`, `TASKS.md`, `TESTING.md`, `DEPLOYMENT.md`, `CHANGELOG.md`, `HANDOVER.md`).
-- Permanently integrated the Gamified Network Management UI/UX specification (Football Manager × EA Sports FC × Valorant × Frame.io + Clip Factory) into product, context, database, and design docs.
+- Completed Stage 1 commercial research, 19-repository open-source & license audit, official Bang On brand asset import, and all 15 persistent project documentation files.
