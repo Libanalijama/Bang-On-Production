@@ -1,0 +1,37 @@
+# Dependencies & runtime caches
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.bangon-runtime/
+dist/
+build/
+.vite/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Databases & generated media
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+nas-sandbox/
+proxies/
+renders/
+
+# OS / macOS exFAT AppleDouble metadata
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
