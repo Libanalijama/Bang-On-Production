@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Check, CheckCircle2, Cpu, Grid, List, Play, RefreshCw, RotateCw, Scissors, Sliders, Sparkles, Trash2, X, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, Cpu, Grid, List, Play, RefreshCw, RotateCw, Scissors, Sliders, Sparkles, Trash2, X } from 'lucide-react';
+import { ClipTimelineEditor } from '../components/ClipTimelineEditor';
 import { Select } from '../components/Select';
 import { api, prettyStatus, statusColor } from '../lib/api';
 import { playTone } from '../lib/sound';
@@ -13,21 +14,17 @@ interface Props {
 
 const FACTORY_STAGES = [
   { key: 'audio', label: 'Audio Extract', jobs: ['transcribe'] },
-  { key: 'asr', label: 'Transcription', jobs: ['transcribe'] },
-  { key: 'hl', label: 'Highlight AI', jobs: ['detect_highlights'] },
-  { key: 'ref', label: 'Reframing', jobs: ['render_clip'] },
-  { key: 'cap', label: 'Captions', jobs: ['render_clip'] },
-  { key: 'ren', label: 'Render', jobs: ['render_clip'] },
+  { key: 'asr', label: 'Whisper Speech AI', jobs: ['transcribe'] },
+  { key: 'hl', label: 'Hook Psychology', jobs: ['detect_highlights'] },
+  { key: 'ref', label: 'Face Reframing', jobs: ['render_clip'] },
+  { key: 'cap', label: 'Synced Captions', jobs: ['render_clip'] },
+  { key: 'ren', label: 'Final Render', jobs: ['render_clip'] },
 ];
 
 export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props) {
   const [clips, setClips] = useState<Array<Record<string, unknown>>>([]);
   const [jobs, setJobs] = useState<Array<Record<string, unknown>>>([]);
   const [episodes, setEpisodes] = useState<Array<Record<string, unknown>>>([]);
-  const [presets, setPresets] = useState<{ captionPresets: Array<Record<string, unknown>>; brandingPresets: Array<Record<string, unknown>> }>({
-    captionPresets: [],
-    brandingPresets: [],
-  });
 
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [statusFilter, setStatusFilter] = useState('');
@@ -36,20 +33,15 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const [genOpen, setGenOpen] = useState(false);
-  const [genForm, setGenForm] = useState({ episode_id: '', target_count: 4, framing_mode: 'split_2up', aspect_ratio: '9:16', auto_render: true });
+  const [genForm, setGenForm] = useState({
+    episode_id: '',
+    quality_bar: 'balanced' as 'strict' | 'balanced' | 'generous',
+    framing_mode: 'auto',
+    enable_hook_first: true,
+    aspect_ratio: '9:16',
+  });
 
-  const [editorClip, setEditorClip] = useState<Record<string, unknown> | null>(null);
-  const [editTitle, setEditTitle] = useState('');
-  const [editHook, setEditHook] = useState('');
-  const [editStart, setEditStart] = useState(0);
-  const [editEnd, setEditEnd] = useState(20);
-  const [editAspect, setEditAspect] = useState('9:16');
-  const [editFraming, setEditFraming] = useState('active_speaker');
-  const [editCropX, setEditCropX] = useState(50);
-  const [editCapPreset, setEditCapPreset] = useState('');
-  const [editBrandPreset, setEditBrandPreset] = useState('');
-  const [editCaptionText, setEditCaptionText] = useState('');
-
+  const [activeEditorClipId, setActiveEditorClipId] = useState<string | null>(initialClipId || null);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
@@ -60,80 +52,24 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
     const qs = new URLSearchParams({ sort: sortBy });
     if (statusFilter) qs.set('status', statusFilter);
     if (episodeFilter) qs.set('episodeId', episodeFilter);
-    const [cRes, jRes, eRes, pRes] = await Promise.all([
+    const [cRes, jRes, eRes] = await Promise.all([
       api<{ clips: Array<Record<string, unknown>> }>(`/api/clips?${qs.toString()}`),
       api<{ jobs: Array<Record<string, unknown>> }>('/api/jobs'),
       api<{ episodes: Array<Record<string, unknown>> }>('/api/episodes'),
-      api<{ captionPresets: Array<Record<string, unknown>>; brandingPresets: Array<Record<string, unknown>> }>('/api/presets'),
     ]);
     setClips(cRes.clips);
     setJobs(jRes.jobs);
     setEpisodes(eRes.episodes);
-    setPresets(pRes);
     if (!genForm.episode_id && eRes.episodes[0]) setGenForm((f) => ({ ...f, episode_id: eRes.episodes[0].id as string }));
-    if (initialClipId && !editorClip) {
-      const target = cRes.clips.find((c) => c.id === initialClipId);
-      if (target) openClipEditor(target);
-    }
   }
 
   useEffect(() => {
     load();
   }, [statusFilter, episodeFilter, sortBy, refreshTick]);
 
-  function openClipEditor(c: Record<string, unknown>) {
-    setEditorClip(c);
-    setEditTitle(String(c.suggested_title || ''));
-    setEditHook(String(c.suggested_hook || ''));
-    setEditStart(Number(c.start_seconds || 0));
-    setEditEnd(Number(c.end_seconds || 15));
-    setEditAspect(String(c.aspect_ratio || '9:16'));
-    setEditFraming(String(c.framing_mode || 'active_speaker'));
-    const kf = (c.crop_keyframes as Array<Record<string, unknown>>) || [];
-    setEditCropX(Number(kf[0]?.xCenterPct ?? 50));
-    setEditCapPreset(String(c.caption_preset_id || ''));
-    setEditBrandPreset(String(c.branding_preset_id || ''));
-    const ec = (c.edited_captions as Array<{ text?: string }>) || [];
-    setEditCaptionText(ec.map((x) => x.text || '').join('\n'));
-  }
-
-  async function saveClipEdits(rerender: boolean) {
-    if (!editorClip) return;
-    setErr('');
-    try {
-      const customCaps = editCaptionText
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .map((line, i, arr) => {
-          const span = Math.max(1, editEnd - editStart) / arr.length;
-          return { start_seconds: Number((editStart + i * span).toFixed(2)), end_seconds: Number((editStart + (i + 1) * span).toFixed(2)), text: line };
-        });
-
-      await api(`/api/clips/${editorClip.id}`, {
-        method: 'PATCH',
-        body: {
-          suggested_title: editTitle,
-          suggested_hook: editHook,
-          start_seconds: Number(editStart),
-          end_seconds: Number(editEnd),
-          aspect_ratio: editAspect,
-          framing_mode: editFraming,
-          crop_keyframes: editFraming === 'manual_crop' ? [{ t: 0, xCenterPct: editCropX }] : [],
-          caption_preset_id: editCapPreset || null,
-          branding_preset_id: editBrandPreset || null,
-          edited_captions: customCaps,
-        },
-      });
-      if (rerender) await api(`/api/clips/${editorClip.id}/render`, { method: 'POST' });
-      playTone('success');
-      setMsg(rerender ? 'Saved & queued re-render.' : 'Saved.');
-      setEditorClip(null);
-      load();
-    } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : 'Save failed');
-    }
-  }
+  useEffect(() => {
+    if (initialClipId) setActiveEditorClipId(initialClipId);
+  }, [initialClipId]);
 
   async function launchClipFactory(e: React.FormEvent) {
     e.preventDefault();
@@ -141,11 +77,17 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
     try {
       await api(`/api/episodes/${genForm.episode_id}/generate-clips`, {
         method: 'POST',
-        body: { target_count: Number(genForm.target_count), framing_mode: genForm.framing_mode, aspect_ratio: genForm.aspect_ratio, auto_render: true },
+        body: {
+          quality_bar: genForm.quality_bar,
+          framing_mode: genForm.framing_mode,
+          enable_hook_first: genForm.enable_hook_first,
+          aspect_ratio: genForm.aspect_ratio,
+          auto_render: true,
+        },
       });
       playTone('success');
       setGenOpen(false);
-      setMsg('Clip Factory started.');
+      setMsg('Clip Factory started — transcribing speech, scoring hooks, and tracking faces automatically.');
       load();
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : 'Could not start Clip Factory');
@@ -178,8 +120,8 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
   }
 
   function scoreShieldStyle(score: number) {
-    if (score >= 85) return 'from-amber-400 to-yellow-500 text-[#070A12]';
-    if (score >= 70) return 'from-sky-400 to-violet-500 text-[#070A12]';
+    if (score >= 82) return 'from-amber-400 to-yellow-500 text-[#070A12]';
+    if (score >= 68) return 'from-sky-400 to-violet-500 text-[#070A12]';
     return 'from-slate-600 to-slate-700 text-white';
   }
 
@@ -190,7 +132,9 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-white">Clip Factory</h1>
-          <p className="text-xs text-slate-400 mt-0.5">Automatic vertical clips, reframing, captions & approval</p>
+          <p className="text-xs text-slate-400 mt-0.5">
+            AI speech transcription, hook-first viral clipping, face-tracked 9:16 reframing & full timeline editing
+          </p>
         </div>
         <div className="flex items-center gap-2">
           {canEdit && (
@@ -198,7 +142,7 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
               onClick={() => setGenOpen(true)}
               className="px-4 py-2 rounded-xl bg-gradient-to-r from-violet-500 to-sky-400 text-[#070A12] font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
             >
-              <Sparkles className="w-4 h-4" /> Generate Clips
+              <Sparkles className="w-4 h-4" /> Find Viral Clips
             </button>
           )}
           <button onClick={load} className="p-2 rounded-xl bg-[#101726] border border-white/[0.08] text-slate-300 cursor-pointer" title="Refresh">
@@ -207,14 +151,24 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
         </div>
       </div>
 
-      {msg && <div className="px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-300">{msg}</div>}
-      {err && <div className="px-4 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300">{err}</div>}
+      {msg && (
+        <div className="px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-200 flex items-center justify-between gap-3">
+          <span>{msg}</span>
+          <button onClick={() => setMsg('')} className="cursor-pointer"><X className="w-3.5 h-3.5" /></button>
+        </div>
+      )}
+      {err && (
+        <div className="px-4 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-200 flex items-center justify-between gap-3">
+          <span>{err}</span>
+          <button onClick={() => setErr('')} className="cursor-pointer"><X className="w-3.5 h-3.5" /></button>
+        </div>
+      )}
 
       {/* Clean Pipeline Stage Bar */}
       <div className="hud-card p-4 space-y-3">
         <div className="flex items-center justify-between text-xs">
           <span className="font-medium text-white flex items-center gap-2">
-            <Cpu className="w-4 h-4 text-violet-400" /> Pipeline Status
+            <Cpu className="w-4 h-4 text-violet-400" /> AI Pipeline Status
           </span>
           <span className="text-slate-400">{runningJobs.length > 0 ? `${runningJobs.length} running` : 'Idle'}</span>
         </div>
@@ -271,7 +225,7 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
         )}
       </div>
 
-      {/* Filters with Custom Dark Dropdowns */}
+      {/* Filters */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <Select
@@ -330,13 +284,14 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
       {clips.length === 0 ? (
         <div className="hud-card p-12 text-center text-xs text-slate-400">
           <Scissors className="w-8 h-8 mx-auto mb-2 text-slate-600" />
-          No clips yet. Click <strong>Generate Clips</strong> to turn an episode into 9:16 shorts.
+          No clips yet. Click <strong>Find Viral Clips</strong> to transcribe an episode and extract only its strongest moments.
         </div>
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {clips.map((c) => {
             const score = Number(c.quality_score || 0);
             const checked = selectedIds.includes(c.id as string);
+            const sb = (c.scoring_breakdown as Record<string, unknown>) || {};
             return (
               <div key={c.id as string} className="hud-card hud-card-interactive overflow-hidden flex flex-col justify-between">
                 <div className="relative aspect-[9/12] bg-[#070A12] flex items-center justify-center overflow-hidden">
@@ -366,9 +321,15 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
                     <Check className="w-3.5 h-3.5 stroke-[3]" />
                   </button>
 
+                  {Boolean(sb.hookFirst) && (
+                    <span className="absolute top-3 left-10 px-1.5 py-0.5 rounded bg-amber-400 text-[#070A12] font-bold text-[9px] uppercase tracking-wide shadow">
+                      Hook First
+                    </span>
+                  )}
+
                   <div className={`absolute top-2.5 right-2.5 w-10 h-11 rating-shield bg-gradient-to-b ${scoreShieldStyle(score)} flex flex-col items-center justify-center`}>
                     <span className="font-display font-bold text-sm leading-none">{score}</span>
-                    <span className="text-[8px] font-bold">EST</span>
+                    <span className="text-[8px] font-bold">VIRAL</span>
                   </div>
 
                   <div className="absolute bottom-2 left-2 right-2 flex justify-between pointer-events-none">
@@ -387,10 +348,16 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
                     <span className={`px-2 py-0.5 rounded-md border text-[10px] ${statusColor(c.status as string)}`}>{prettyStatus(c.status as string)}</span>
                   </div>
                   <div className="font-medium text-sm text-white line-clamp-2">{c.suggested_title as string}</div>
+                  {Boolean(c.rationale) && (
+                    <div className="text-[11px] text-slate-400 line-clamp-2">{String(c.rationale)}</div>
+                  )}
 
                   <div className="flex items-center gap-1.5 pt-2 border-t border-white/[0.06]">
-                    <button onClick={() => openClipEditor(c)} className="flex-1 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 text-xs font-medium text-white flex items-center justify-center gap-1 cursor-pointer">
-                      <Sliders className="w-3 h-3" /> Edit
+                    <button
+                      onClick={() => setActiveEditorClipId(c.id as string)}
+                      className="flex-1 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/25 text-xs font-medium text-sky-200 flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Sliders className="w-3 h-3" /> Edit Timeline
                     </button>
                     {isProducer && c.status !== 'approved' && Boolean(c.rendered_version_id) && (
                       <button
@@ -427,6 +394,7 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
               <tr className="border-b border-white/[0.07] text-slate-400">
                 <th className="p-3.5 text-left font-medium">Clip</th>
                 <th className="p-3.5 text-left font-medium">Episode</th>
+                <th className="p-3.5 text-left font-medium">Duration</th>
                 <th className="p-3.5 text-left font-medium">Score</th>
                 <th className="p-3.5 text-left font-medium">Status</th>
                 <th className="p-3.5 text-right font-medium">Actions</th>
@@ -437,10 +405,13 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
                 <tr key={c.id as string} className="border-b border-white/[0.05]">
                   <td className="p-3.5 font-medium text-white">{c.suggested_title as string}</td>
                   <td className="p-3.5 font-mono-tc" style={{ color: c.brand_color as string }}>{c.episode_code as string}</td>
+                  <td className="p-3.5 font-mono-tc text-slate-400">{Number(c.duration_seconds || 0).toFixed(0)}s</td>
                   <td className="p-3.5 font-display font-bold text-amber-300">{c.quality_score as number}/99</td>
                   <td className="p-3.5"><span className={`px-2 py-0.5 rounded-md border text-[10px] ${statusColor(c.status as string)}`}>{prettyStatus(c.status as string)}</span></td>
                   <td className="p-3.5 text-right space-x-1.5">
-                    <button onClick={() => openClipEditor(c)} className="px-2.5 py-1 rounded-lg bg-white/[0.06] text-xs cursor-pointer">Edit</button>
+                    <button onClick={() => setActiveEditorClipId(c.id as string)} className="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-200 text-xs cursor-pointer">
+                      Edit Timeline
+                    </button>
                     {isProducer && (
                       <button onClick={() => deleteClip(c.id as string, c.suggested_title as string)} className="p-1 rounded text-slate-400 hover:text-rose-400 cursor-pointer">
                         <Trash2 className="w-3.5 h-3.5 inline" />
@@ -454,12 +425,17 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
         </div>
       )}
 
-      {/* Generate Clips Modal */}
+      {/* Quality-Driven Find Viral Clips Modal (NO arbitrary fixed clip quota!) */}
       {genOpen && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <form onSubmit={launchClipFactory} className="w-full max-w-md rounded-2xl bg-[#0F172A] border border-white/12 p-6 space-y-4 dropdown-pop text-xs">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold text-white">Generate Clips</h2>
+              <div>
+                <h2 className="font-display text-lg font-bold text-white">Find Viral Clips</h2>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  AI listens to the real speech and keeps only moments worth posting — never forced filler.
+                </p>
+              </div>
               <button type="button" onClick={() => setGenOpen(false)} className="p-1 text-slate-400 hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
             <div className="space-y-3">
@@ -474,131 +450,79 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
+                  <label className="block text-slate-400 mb-1">Quality Bar</label>
+                  <Select
+                    value={genForm.quality_bar}
+                    onChange={(v) => setGenForm({ ...genForm, quality_bar: v as 'strict' | 'balanced' | 'generous' })}
+                    className="w-full"
+                    options={[
+                      { value: 'strict', label: 'Strict (Bangers Only)' },
+                      { value: 'balanced', label: 'Balanced (Recommended)' },
+                      { value: 'generous', label: 'More Options' },
+                    ]}
+                  />
+                </div>
+                <div>
                   <label className="block text-slate-400 mb-1">Framing Style</label>
                   <Select
                     value={genForm.framing_mode}
                     onChange={(v) => setGenForm({ ...genForm, framing_mode: v })}
                     className="w-full"
                     options={[
-                      { value: 'active_speaker', label: 'Active Speaker' },
-                      { value: 'split_2up', label: '2-Presenter Split' },
-                      { value: 'panel_safe', label: '7-Person Panel Safe' },
+                      { value: 'auto', label: 'Auto Face Track (9:16)' },
+                      { value: 'active_speaker', label: 'Speaker Vertical Crop' },
+                      { value: 'split_2up', label: '2-Speaker Split' },
+                      { value: 'panel_safe', label: 'Group Panel Safe' },
                     ]}
                   />
                 </div>
-                <div>
-                  <label className="block text-slate-400 mb-1">Number of Clips</label>
-                  <input type="number" min={1} max={15} value={genForm.target_count} onChange={(e) => setGenForm({ ...genForm, target_count: Number(e.target.value) })} className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10" />
-                </div>
               </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={genForm.enable_hook_first}
+                onClick={() => setGenForm((f) => ({ ...f, enable_hook_first: !f.enable_hook_first }))}
+                className={`w-full px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-left transition cursor-pointer ${
+                  genForm.enable_hook_first
+                    ? 'bg-amber-400/10 border-amber-400/40 text-amber-100'
+                    : 'bg-[#0B111E] border-white/[0.08] text-slate-300'
+                }`}
+              >
+                <div>
+                  <div className="font-medium">Auto Cold-Open Hook Tease</div>
+                  <div className="text-[11px] text-slate-400">Pull the peak punchline to 0:00 if it beats the start</div>
+                </div>
+                <span
+                  className={`w-9 h-5 rounded-full p-0.5 transition flex items-center shrink-0 ${
+                    genForm.enable_hook_first ? 'bg-amber-400 justify-end' : 'bg-white/10 justify-start'
+                  }`}
+                >
+                  <span className={`w-4 h-4 rounded-full ${genForm.enable_hook_first ? 'bg-[#070A12]' : 'bg-slate-400'}`} />
+                </span>
+              </button>
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setGenOpen(false)} className="px-4 py-2 rounded-lg bg-white/[0.06] cursor-pointer">Cancel</button>
-              <button type="submit" className="px-4 py-2 rounded-lg bg-violet-400 text-[#070A12] font-semibold cursor-pointer">Start</button>
+              <button type="submit" className="px-4 py-2 rounded-lg bg-violet-400 hover:bg-violet-300 text-[#070A12] font-semibold cursor-pointer">
+                Analyze & Clip
+              </button>
             </div>
           </form>
         </div>
       )}
 
-      {/* Clip Editor Modal */}
-      {editorClip && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[#0F172A] border border-white/12 p-6 dropdown-pop">
-            <div className="flex items-center justify-between pb-3 mb-4 border-b border-white/[0.07]">
-              <h3 className="font-display text-lg font-bold text-white">{editTitle}</h3>
-              <button onClick={() => setEditorClip(null)} className="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-              <div className="md:col-span-5 flex flex-col items-center">
-                <div className="relative w-full max-w-[260px] aspect-[9/16] rounded-xl overflow-hidden bg-black border border-white/10">
-                  {editorClip.rendered_media_asset_id ? (
-                    <video controls src={`/api/media/${editorClip.rendered_media_asset_id}/stream`} className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-xs text-slate-500 p-4 text-center">Save & Re-Render to preview</div>
-                  )}
-                  <div className="pointer-events-none absolute inset-x-3 top-[12%] bottom-[22%] border border-dashed border-sky-400/35 rounded" />
-                </div>
-              </div>
-
-              <div className="md:col-span-7 space-y-3 text-xs">
-                <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Clip title" className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10" />
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-slate-400 mb-1">Start (sec)</label>
-                    <input type="number" step="0.1" min={0} value={editStart} onChange={(e) => setEditStart(Number(e.target.value))} className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10 font-mono-tc" />
-                  </div>
-                  <div>
-                    <label className="block text-slate-400 mb-1">End (sec)</label>
-                    <input type="number" step="0.1" min={1} value={editEnd} onChange={(e) => setEditEnd(Number(e.target.value))} className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10 font-mono-tc" />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-slate-400 mb-1">Aspect Ratio</label>
-                    <Select
-                      value={editAspect}
-                      onChange={setEditAspect}
-                      className="w-full"
-                      options={[
-                        { value: '9:16', label: '9:16 Vertical' },
-                        { value: '1:1', label: '1:1 Square' },
-                        { value: '16:9', label: '16:9 Landscape' },
-                      ]}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-400 mb-1">Framing</label>
-                    <Select
-                      value={editFraming}
-                      onChange={setEditFraming}
-                      className="w-full"
-                      options={[
-                        { value: 'active_speaker', label: 'Active Speaker' },
-                        { value: 'split_2up', label: '2-Presenter Split' },
-                        { value: 'panel_safe', label: '7-Person Panel Safe' },
-                        { value: 'manual_crop', label: 'Manual Crop' },
-                      ]}
-                    />
-                  </div>
-                </div>
-
-                {editFraming === 'manual_crop' && (
-                  <div>
-                    <label className="block text-slate-400 mb-1">Horizontal Position: {editCropX}%</label>
-                    <input type="range" min={15} max={85} value={editCropX} onChange={(e) => setEditCropX(Number(e.target.value))} className="w-full accent-violet-400" />
-                  </div>
-                )}
-
-                <div className="grid grid-cols-2 gap-3">
-                  <Select
-                    value={editCapPreset}
-                    onChange={setEditCapPreset}
-                    className="w-full"
-                    options={[{ value: '', label: 'Default Captions' }, ...presets.captionPresets.map((p) => ({ value: p.id as string, label: p.name as string }))]}
-                  />
-                  <Select
-                    value={editBrandPreset}
-                    onChange={setEditBrandPreset}
-                    className="w-full"
-                    options={[{ value: '', label: 'Default Logo' }, ...presets.brandingPresets.map((p) => ({ value: p.id as string, label: p.name as string }))]}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-400 mb-1">Captions (one line per cue)</label>
-                  <textarea rows={4} value={editCaptionText} onChange={(e) => setEditCaptionText(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-[#0B111E] border border-white/10 font-mono-tc" />
-                </div>
-
-                <div className="flex justify-end gap-2 pt-2">
-                  <button onClick={() => saveClipEdits(false)} className="px-4 py-2 rounded-lg bg-white/[0.06] cursor-pointer">Save</button>
-                  <button onClick={() => saveClipEdits(true)} className="px-4 py-2 rounded-lg bg-violet-400 text-[#070A12] font-semibold cursor-pointer">Save & Re-Render</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+      {/* Full-Screen Multi-Track Clip Studio Timeline Editor */}
+      {activeEditorClipId && (
+        <ClipTimelineEditor
+          clipId={activeEditorClipId}
+          isProducer={isProducer}
+          onClose={() => setActiveEditorClipId(null)}
+          onSaved={(message) => {
+            setMsg(message);
+            load();
+          }}
+        />
       )}
     </div>
   );

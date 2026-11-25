@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Clapperboard, Plus, Search, X } from 'lucide-react';
+import { ArrowLeft, Clapperboard, Plus, Search, X } from 'lucide-react';
 import { Select } from '../components/Select';
 import { api, prettyStatus, statusColor } from '../lib/api';
 import { playTone } from '../lib/sound';
@@ -7,20 +7,21 @@ import { hasRole, type AuthUser, type RouteState } from '../lib/types';
 
 interface Props {
   user: AuthUser;
+  initialShowId?: string;
   onNavigate: (next: RouteState) => void;
 }
 
-export function EpisodesPage({ user, onNavigate }: Props) {
+export function EpisodesPage({ user, initialShowId, onNavigate }: Props) {
   const [episodes, setEpisodes] = useState<Array<Record<string, unknown>>>([]);
-  const [shows, setShows] = useState<Array<{ id: string; title: string; show_type: string; brand_color: string }>>([]);
+  const [shows, setShows] = useState<Array<{ id: string; title: string; show_type: string; brand_color: string; logo_path?: string | null }>>([]);
   const [team, setTeam] = useState<Array<{ id: string; name: string; roles: string[] }>>([]);
   const [search, setSearch] = useState('');
-  const [showFilter, setShowFilter] = useState('');
+  const [showFilter, setShowFilter] = useState(initialShowId || '');
   const [statusFilter, setStatusFilter] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({
-    show_id: '',
-    episode_number: 2,
+    show_id: initialShowId || '',
+    episode_number: 1,
     title: '',
     assigned_editor_id: '',
     edit_deadline: '',
@@ -30,6 +31,13 @@ export function EpisodesPage({ user, onNavigate }: Props) {
 
   const canCreate = hasRole(user, ['admin', 'producer', 'camera_crew']);
 
+  useEffect(() => {
+    setShowFilter(initialShowId || '');
+    if (initialShowId) {
+      setForm((f) => ({ ...f, show_id: initialShowId }));
+    }
+  }, [initialShowId]);
+
   async function load() {
     const qs = new URLSearchParams();
     if (showFilter) qs.set('showId', showFilter);
@@ -37,14 +45,15 @@ export function EpisodesPage({ user, onNavigate }: Props) {
     if (search) qs.set('search', search);
     const [epRes, shRes, tmRes] = await Promise.all([
       api<{ episodes: Array<Record<string, unknown>> }>(`/api/episodes?${qs.toString()}`),
-      api<{ shows: Array<{ id: string; title: string; show_type: string; brand_color: string }> }>('/api/shows'),
+      api<{ shows: Array<{ id: string; title: string; show_type: string; brand_color: string; logo_path?: string | null }> }>('/api/shows'),
       api<{ users: Array<{ id: string; name: string; roles: string[] }> }>('/api/team'),
     ]);
-    setEpisodes(epRes.episodes.filter((e) => e.status !== 'archived'));
+    const activeEps = epRes.episodes.filter((e) => e.status !== 'archived');
+    setEpisodes(activeEps);
     const selectableShows = shRes.shows.filter((s) => s.show_type !== 'parent_brand');
     setShows(selectableShows);
     if (!form.show_id && selectableShows[0]) {
-      setForm((f) => ({ ...f, show_id: selectableShows[0].id }));
+      setForm((f) => ({ ...f, show_id: showFilter || selectableShows[0].id }));
     }
     setTeam(tmRes.users);
   }
@@ -52,6 +61,8 @@ export function EpisodesPage({ user, onNavigate }: Props) {
   useEffect(() => {
     load();
   }, [showFilter, statusFilter]);
+
+  const activeShow = shows.find((s) => s.id === showFilter) || null;
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -81,13 +92,51 @@ export function EpisodesPage({ user, onNavigate }: Props) {
   return (
     <div className="space-y-5 max-w-[1440px] mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-bold text-white">Episodes</h1>
-          <p className="text-xs text-slate-400 mt-0.5">Select any episode to open its workspace</p>
+        <div className="flex items-center gap-3">
+          {activeShow && (
+            <button
+              onClick={() => onNavigate({ page: 'shows' })}
+              className="p-2 rounded-xl bg-white/[0.05] hover:bg-white/10 text-slate-300 cursor-pointer"
+              title="Back to Shows"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
+          {activeShow?.logo_path && (
+            <div className="h-10 w-14 rounded-lg bg-[#0B111E] border border-white/10 p-1.5 flex items-center justify-center">
+              <img src={activeShow.logo_path} alt={activeShow.title} className="max-h-full max-w-full object-contain" />
+            </div>
+          )}
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="font-display text-2xl font-bold text-white">
+                {activeShow ? activeShow.title : 'All Episodes'}
+              </h1>
+              {activeShow && (
+                <button
+                  onClick={() => {
+                    setShowFilter('');
+                    onNavigate({ page: 'episodes' });
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/10 text-[11px] text-slate-300 cursor-pointer"
+                >
+                  Show All Shows
+                </button>
+              )}
+            </div>
+            <p className="text-xs text-slate-400 mt-0.5">
+              {activeShow
+                ? `Showing only episodes for ${activeShow.title}`
+                : 'Select any episode to open its workspace'}
+            </p>
+          </div>
         </div>
         {canCreate && (
           <button
-            onClick={() => setCreateOpen(true)}
+            onClick={() => {
+              if (showFilter) setForm((f) => ({ ...f, show_id: showFilter }));
+              setCreateOpen(true);
+            }}
             className="px-4 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-[#070A12] font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-4 h-4" /> New Episode

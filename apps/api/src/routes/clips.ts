@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { queryAll, queryOne, runSql, withTransaction } from '../db/connection.js';
@@ -8,7 +9,9 @@ import {
   requireAuth,
   requireRoles,
   requireWorkerAuth,
+  resolveSafeStoragePath,
 } from '../lib/auth.js';
+import { config } from '../config.js';
 import { broadcastEvent, logActivity, notifyRoleUsers } from '../lib/events.js';
 import { evaluateAchievements } from '../lib/gamification.js';
 
@@ -132,6 +135,23 @@ export async function clipsAndJobsRoutes(app: FastifyInstance) {
           (clip.end_seconds as number) + 1
         )
       : [];
+    const allTranscriptSegments = clip.transcript_id
+      ? queryAll(
+          `SELECT * FROM transcript_segments WHERE transcript_id = ? ORDER BY segment_index ASC LIMIT 500`,
+          clip.transcript_id as string
+        )
+      : [];
+    const episodeMedia = queryAll(
+      `SELECT id, asset_role, file_name, mime_type, duration_seconds, width, height, file_size_bytes
+       FROM media_assets WHERE episode_id = ? ORDER BY created_at DESC LIMIT 80`,
+      clip.episode_id as string
+    );
+    const sourceAsset = clip.source_media_asset_id
+      ? queryOne(`SELECT id, file_name, duration_seconds, width, height FROM media_assets WHERE id = ?`, clip.source_media_asset_id as string)
+      : null;
+
+    const rawKf = JSON.parse((clip.crop_keyframes_json as string) || '{}');
+    const timeline_config = Array.isArray(rawKf) ? {} : rawKf;
 
     return {
       clip: {
@@ -139,10 +159,14 @@ export async function clipsAndJobsRoutes(app: FastifyInstance) {
         target_platforms: JSON.parse((clip.target_platforms_json as string) || '[]'),
         scoring_breakdown: JSON.parse((clip.scoring_breakdown_json as string) || '{}'),
         edited_captions: JSON.parse((clip.edited_captions_json as string) || '[]'),
-        crop_keyframes: JSON.parse((clip.crop_keyframes_json as string) || '[]'),
+        crop_keyframes: Array.isArray(rawKf) ? rawKf : [],
+        timeline_config,
       },
       versions,
       transcriptSegments: segments,
+      allTranscriptSegments,
+      episodeMedia,
+      sourceAsset,
     };
   });
 
@@ -162,10 +186,12 @@ export async function clipsAndJobsRoutes(app: FastifyInstance) {
     const parsed = z
       .object({
         source_media_asset_id: z.string().optional(),
-        target_count: z.number().int().min(1).max(20).default(Number(strategy.targetCount) || 6),
+        target_count: z.number().int().min(1).max(30).optional(),
+        quality_bar: z.enum(['strict', 'balanced', 'generous']).default('balanced'),
+        enable_hook_first: z.boolean().default(true),
         min_duration_sec: z.number().min(5).max(120).default(Number(strategy.minDurationSec) || 15),
-        max_duration_sec: z.number().min(10).max(180).default(Number(strategy.maxDurationSec) || 60),
-        framing_mode: z.enum(['active_speaker', 'split_2up', 'panel_safe', 'manual_crop']).default((strategy.defaultFraming as 'active_speaker' | 'split_2up' | 'panel_safe') || 'active_speaker'),
+        max_duration_sec: z.number().min(10).max(180).default(Number(strategy.maxDurationSec) || 55),
+        framing_mode: z.enum(['auto', 'active_speaker', 'split_2up', 'panel_safe', 'manual_crop']).default('auto'),
         aspect_ratio: z.enum(['9:16', '1:1', '16:9']).default('9:16'),
         auto_render: z.boolean().default(true),
       })
@@ -195,7 +221,9 @@ export async function clipsAndJobsRoutes(app: FastifyInstance) {
         episodeId: id,
         showId: ep.show_id,
         sourceMediaAssetId: sourceAssetId,
-        targetCount: parsed.data.target_count,
+        targetCount: parsed.data.target_count ?? null,
+        qualityBar: parsed.data.quality_bar,
+        enableHookFirst: parsed.data.enable_hook_first,
         minDurationSec: parsed.data.min_duration_sec,
         maxDurationSec: parsed.data.max_duration_sec,
         framingMode: parsed.data.framing_mode,
@@ -213,7 +241,7 @@ export async function clipsAndJobsRoutes(app: FastifyInstance) {
       entityType: 'processing_job',
       entityId: jobId,
       episodeId: id,
-      summary: `Started Clip Factory for ${ep.code} (target ${parsed.data.target_count} clips, ${parsed.data.framing_mode})`,
+      summary: `Started AI Clip Factory for ${ep.code} (${parsed.data.quality_bar} quality, ${parsed.data.framing_mode} framing)`,
     });
 
     return reply.code(202).send({ jobId, status: 'queued', sourceMediaAssetId: sourceAssetId });
@@ -326,8 +354,9 @@ export async function clipsAndJobsRoutes(app: FastifyInstance) {
         suggested_title: z.string().min(1).optional(),
         suggested_hook: z.string().optional(),
         aspect_ratio: z.enum(['9:16', '1:1', '16:9']).optional(),
-        framing_mode: z.enum(['active_speaker', 'split_2up', 'panel_safe', 'manual_crop']).optional(),
+        framing_mode: z.enum(['auto', 'active_speaker', 'split_2up', 'panel_safe', 'manual_crop']).optional(),
         crop_keyframes: z.array(z.record(z.unknown())).optional(),
+        timeline_config: z.record(z.unknown()).optional(),
         caption_preset_id: z.string().nullable().optional(),
         branding_preset_id: z.string().nullable().optional(),
         edited_captions: z.array(z.record(z.unknown())).optional(),
@@ -343,6 +372,12 @@ export async function clipsAndJobsRoutes(app: FastifyInstance) {
     const endSec = parsed.data.end_seconds ?? (clip.end_seconds as number);
     if (endSec <= startSec + 0.5) return reply.code(400).send({ error: 'Invalid trim range' });
 
+    const nextKfJson = parsed.data.timeline_config
+      ? JSON.stringify({ ...parsed.data.timeline_config, version: 2 })
+      : parsed.data.crop_keyframes
+        ? JSON.stringify(parsed.data.crop_keyframes)
+        : (clip.crop_keyframes_json as string);
+
     runSql(
       `UPDATE clip_candidates
        SET start_seconds = ?, end_seconds = ?, duration_seconds = ?, suggested_title = ?, suggested_hook = ?,
@@ -356,7 +391,7 @@ export async function clipsAndJobsRoutes(app: FastifyInstance) {
       parsed.data.suggested_hook ?? (clip.suggested_hook as string),
       parsed.data.aspect_ratio ?? (clip.aspect_ratio as string),
       parsed.data.framing_mode ?? (clip.framing_mode as string),
-      parsed.data.crop_keyframes ? JSON.stringify(parsed.data.crop_keyframes) : (clip.crop_keyframes_json as string),
+      nextKfJson,
       parsed.data.caption_preset_id !== undefined ? parsed.data.caption_preset_id : (clip.caption_preset_id as string | null),
       parsed.data.branding_preset_id !== undefined ? parsed.data.branding_preset_id : (clip.branding_preset_id as string | null),
       parsed.data.edited_captions ? JSON.stringify(parsed.data.edited_captions) : (clip.edited_captions_json as string),
@@ -678,13 +713,39 @@ export async function clipsAndJobsRoutes(app: FastifyInstance) {
             : null;
           const segments = clip.transcript_id
             ? queryAll(
-                `SELECT * FROM transcript_segments WHERE transcript_id = ? AND end_seconds >= ? AND start_seconds <= ? ORDER BY segment_index ASC`,
-                clip.transcript_id as string,
-                (clip.start_seconds as number) - 0.5,
-                (clip.end_seconds as number) + 0.5
+                `SELECT * FROM transcript_segments WHERE transcript_id = ? ORDER BY segment_index ASC`,
+                clip.transcript_id as string
               )
             : [];
-          context = { ...context, clip, sourceAsset: src, captionPreset: cap, brandingPreset: brand, transcriptSegments: segments };
+          // Resolve any B-roll overlay or music mediaAssetIds referenced in the clip timeline
+          const extraAssets: Record<string, { absPath: string; mimeType: string | null; fileName: string }> = {};
+          try {
+            const tl = JSON.parse((clip.crop_keyframes_json as string) || '{}') as {
+              overlays?: Array<{ mediaAssetId?: string }>;
+              musicTrack?: { mediaAssetId?: string } | null;
+            };
+            const ids = new Set<string>();
+            if (Array.isArray(tl.overlays)) {
+              tl.overlays.forEach((o) => o?.mediaAssetId && ids.add(o.mediaAssetId));
+            }
+            if (tl.musicTrack?.mediaAssetId) ids.add(tl.musicTrack.mediaAssetId);
+            for (const aid of ids) {
+              const a = queryOne<{ relative_path: string; mime_type: string | null; file_name: string; root_path: string | null }>(
+                `SELECT m.relative_path, m.mime_type, m.file_name, sl.root_path
+                 FROM media_assets m LEFT JOIN storage_locations sl ON sl.id = m.storage_location_id WHERE m.id = ?`,
+                aid
+              );
+              if (a) {
+                const absPath = path.isAbsolute(a.relative_path)
+                  ? a.relative_path
+                  : resolveSafeStoragePath(a.root_path || config.nasRootPath, a.relative_path);
+                extraAssets[aid] = { absPath, mimeType: a.mime_type, fileName: a.file_name };
+              }
+            }
+          } catch {
+            // ignore non-object crop_keyframes
+          }
+          context = { ...context, clip, sourceAsset: src, captionPreset: cap, brandingPreset: brand, transcriptSegments: segments, extraAssets };
         }
       } else if (payload.sourceMediaAssetId || payload.mediaAssetId) {
         const mid = (payload.sourceMediaAssetId || payload.mediaAssetId) as string;
@@ -692,7 +753,13 @@ export async function clipsAndJobsRoutes(app: FastifyInstance) {
           `SELECT m.*, sl.root_path FROM media_assets m LEFT JOIN storage_locations sl ON sl.id = m.storage_location_id WHERE m.id = ?`,
           mid
         );
-        context = { ...context, sourceAsset: src };
+        const transcriptSegments = payload.transcriptId
+          ? queryAll(
+              `SELECT * FROM transcript_segments WHERE transcript_id = ? ORDER BY segment_index ASC`,
+              payload.transcriptId as string
+            )
+          : [];
+        context = { ...context, sourceAsset: src, transcriptSegments };
       }
       if (next.episode_id) {
         const ep = queryOne(
@@ -830,6 +897,7 @@ export async function clipsAndJobsRoutes(app: FastifyInstance) {
           rationale: string;
           quality_score: number;
           scoring_breakdown?: Record<string, unknown>;
+          timeline_config?: Record<string, unknown>;
           target_platforms?: string[];
           framing_mode?: string;
         }>;
@@ -853,8 +921,8 @@ export async function clipsAndJobsRoutes(app: FastifyInstance) {
           );
 
           runSql(
-            `INSERT INTO clip_candidates (id, episode_id, deliverable_id, transcript_id, source_media_asset_id, start_seconds, end_seconds, duration_seconds, suggested_hook, suggested_title, rationale, quality_score, scoring_breakdown_json, aspect_ratio, framing_mode, caption_preset_id, branding_preset_id, target_platforms_json, status, created_by_mode)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'auto_ai')`,
+            `INSERT INTO clip_candidates (id, episode_id, deliverable_id, transcript_id, source_media_asset_id, start_seconds, end_seconds, duration_seconds, suggested_hook, suggested_title, rationale, quality_score, scoring_breakdown_json, aspect_ratio, framing_mode, crop_keyframes_json, caption_preset_id, branding_preset_id, target_platforms_json, status, created_by_mode)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'auto_ai')`,
             clipId,
             job.episode_id as string,
             delId,
@@ -869,7 +937,8 @@ export async function clipsAndJobsRoutes(app: FastifyInstance) {
             Math.max(1, Math.min(99, Math.round(c.quality_score || 70))),
             JSON.stringify(c.scoring_breakdown || {}),
             (payload.aspectRatio as string) || '9:16',
-            c.framing_mode || (payload.framingMode as string) || 'active_speaker',
+            c.framing_mode || (payload.framingMode as string) || 'auto',
+            JSON.stringify(c.timeline_config || {}),
             capPreset?.id || null,
             brandPreset?.id || null,
             JSON.stringify(c.target_platforms || ['youtube_shorts', 'tiktok', 'instagram_reels']),

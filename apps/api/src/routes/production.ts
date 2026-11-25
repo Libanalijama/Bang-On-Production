@@ -1,4 +1,7 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { queryAll, queryOne, runSql, withTransaction } from '../db/connection.js';
@@ -364,7 +367,11 @@ export async function productionRoutes(app: FastifyInstance) {
     const parsed = z
       .object({
         title: z.string().min(2).optional(),
+        short_name: z.string().min(2).max(16).optional(),
+        format: z.string().optional(),
+        description: z.string().optional(),
         brand_color: z.string().optional(),
+        logo_path: z.string().nullable().optional(),
         target_runtime_mins: z.number().int().positive().optional(),
         deliverable_template: z.record(z.number().int().min(0)).optional(),
         clipping_strategy: z.record(z.unknown()).optional(),
@@ -376,9 +383,16 @@ export async function productionRoutes(app: FastifyInstance) {
     if (!show) return reply.code(404).send({ error: 'Show not found' });
 
     runSql(
-      `UPDATE shows SET title = ?, brand_color = ?, target_runtime_mins = ?, deliverable_template_json = ?, clipping_strategy_json = ? WHERE id = ?`,
+      `UPDATE shows
+       SET title = ?, short_name = ?, format = ?, description = ?, brand_color = ?, logo_path = ?,
+           target_runtime_mins = ?, deliverable_template_json = ?, clipping_strategy_json = ?
+       WHERE id = ?`,
       parsed.data.title ?? (show.title as string),
+      parsed.data.short_name ?? (show.short_name as string),
+      parsed.data.format !== undefined ? parsed.data.format : (show.format as string),
+      parsed.data.description !== undefined ? parsed.data.description : (show.description as string),
       parsed.data.brand_color ?? (show.brand_color as string),
+      parsed.data.logo_path !== undefined ? parsed.data.logo_path : (show.logo_path as string | null),
       parsed.data.target_runtime_mins ?? (show.target_runtime_mins as number),
       parsed.data.deliverable_template ? JSON.stringify(parsed.data.deliverable_template) : (show.deliverable_template_json as string),
       parsed.data.clipping_strategy ? JSON.stringify(parsed.data.clipping_strategy) : (show.clipping_strategy_json as string),
@@ -390,7 +404,89 @@ export async function productionRoutes(app: FastifyInstance) {
       action: 'show.updated',
       entityType: 'show',
       entityId: id,
-      summary: `Updated template/settings for ${parsed.data.title || show.title}`,
+      summary: `Customized show "${parsed.data.title || show.title}"`,
+    });
+    return { ok: true };
+  });
+
+  // Custom Show Logo Upload & Serve (stored safely in runtime dir so custom shows have full branding!)
+  const brandUploadsDir = path.join(os.homedir(), '.bangon-postprod-runtime', 'brand-uploads');
+
+  app.post('/api/shows/:id/logo', { preHandler: requireRoles(['admin', 'producer']) }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const show = queryOne<{ id: string; title: string }>(`SELECT id, title FROM shows WHERE id = ?`, id);
+    if (!show) return reply.code(404).send({ error: 'Show not found' });
+
+    const file = await req.file();
+    if (!file) return reply.code(400).send({ error: 'Logo image file is required' });
+    const ext = path.extname(file.filename || '.png').toLowerCase();
+    if (!['.png', '.jpg', '.jpeg', '.webp', '.svg'].includes(ext)) {
+      return reply.code(400).send({ error: 'Unsupported logo format. Please upload PNG, JPG, WebP, or SVG.' });
+    }
+
+    fs.mkdirSync(brandUploadsDir, { recursive: true });
+    const fileName = `${id}_${Date.now()}${ext}`;
+    const absPath = path.join(brandUploadsDir, fileName);
+    await new Promise<void>((resolve, reject) => {
+      const ws = fs.createWriteStream(absPath);
+      file.file.pipe(ws);
+      ws.on('finish', resolve);
+      ws.on('error', reject);
+      file.file.on('error', reject);
+    });
+
+    const logoUrl = `/api/brand-uploads/${fileName}`;
+    runSql(`UPDATE shows SET logo_path = ? WHERE id = ?`, logoUrl, id);
+    logActivity({
+      actorId: req.authUser!.id,
+      action: 'show.logo_updated',
+      entityType: 'show',
+      entityId: id,
+      summary: `Uploaded custom logo for "${show.title}"`,
+    });
+    return { ok: true, logo_path: logoUrl };
+  });
+
+  app.get('/api/brand-uploads/:fileName', async (req, reply) => {
+    const { fileName } = req.params as { fileName: string };
+    const safeName = path.basename(fileName);
+    const absPath = path.join(brandUploadsDir, safeName);
+    if (!fs.existsSync(absPath)) return reply.code(404).send({ error: 'Logo not found' });
+    const ext = path.extname(safeName).toLowerCase();
+    const mimeMap: Record<string, string> = {
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.webp': 'image/webp',
+      '.svg': 'image/svg+xml',
+    };
+    reply.header('Content-Type', mimeMap[ext] || 'application/octet-stream');
+    reply.header('Cache-Control', 'public, max-age=86400');
+    return fs.createReadStream(absPath);
+  });
+
+  app.delete('/api/shows/:id', { preHandler: requireRoles(['admin', 'producer']) }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const show = queryOne<{ id: string; title: string }>(`SELECT id, title FROM shows WHERE id = ?`, id);
+    if (!show) return reply.code(404).send({ error: 'Show not found' });
+    const epCount = queryOne<{ c: number }>(`SELECT COUNT(*) as c FROM episodes WHERE show_id = ? AND status != 'archived'`, id)?.c || 0;
+    if (epCount > 0) {
+      return reply.code(409).send({ error: `Archive or remove this show's ${epCount} episode(s) first before deleting the show.` });
+    }
+    const childCount = queryOne<{ c: number }>(`SELECT COUNT(*) as c FROM shows WHERE parent_show_id = ?`, id)?.c || 0;
+    if (childCount > 0) {
+      return reply.code(409).send({ error: 'Delete child editions before deleting a parent brand.' });
+    }
+    withTransaction(() => {
+      runSql(`DELETE FROM episodes WHERE show_id = ?`, id);
+      runSql(`DELETE FROM shows WHERE id = ?`, id);
+    });
+    logActivity({
+      actorId: req.authUser!.id,
+      action: 'show.deleted',
+      entityType: 'show',
+      entityId: id,
+      summary: `Deleted show "${show.title}"`,
     });
     return { ok: true };
   });

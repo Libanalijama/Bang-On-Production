@@ -64,7 +64,9 @@ function synthesizeRealMp4(outPath: string, durationSec: number, label: string, 
 }
 
 async function runWorkerOnce(apiBaseUrl: string) {
-  await execFileAsync('python3', [path.resolve(config.repoRoot, 'services/media-worker/worker.py'), '--once'], {
+  const venvPy = path.join(os.homedir(), '.bangon-postprod-runtime', 'venv', 'bin', 'python3');
+  const pyBin = fs.existsSync(venvPy) ? venvPy : 'python3';
+  await execFileAsync(pyBin, [path.resolve(config.repoRoot, 'services/media-worker/worker.py'), '--once'], {
     env: {
       ...process.env,
       API_BASE_URL: apiBaseUrl,
@@ -647,5 +649,16 @@ test('Bang On Post-Production — Full End-to-End Verification Suite (Tests 1–
     assert.equal(delMedia.status, 200);
     assert.equal(delMedia.json.filePreservedOnDisk, true);
     assert.ok(fs.existsSync(extraPath), 'Physical NAS file MUST NEVER be deleted when unlinking media asset');
+
+    // 6. Show customization (edit name, short code, description, brand color)
+    const patchShow = await req('PATCH', '/api/shows/show-auction', {
+      token: producerToken,
+      body: { title: 'The Auction — VIP', short_name: 'AUCTV', brand_color: '#F97316', description: 'Updated strategy format' },
+    });
+    assert.equal(patchShow.status, 200);
+    const showsRes = await req('GET', '/api/shows', { token: producerToken });
+    const updatedAuction = (showsRes.json.shows as Array<Record<string, unknown>>).find((s) => s.id === 'show-auction');
+    assert.equal(updatedAuction?.title, 'The Auction — VIP');
+    assert.equal(updatedAuction?.short_name, 'AUCTV');
   });
 });

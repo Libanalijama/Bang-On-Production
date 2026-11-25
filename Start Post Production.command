@@ -14,8 +14,12 @@ if [ ! -d "apps/web/dist" ]; then
   npm run build:web
 fi
 
-# Start Media Worker in background
-python3 services/media-worker/worker.py &
+# Start Media Worker in background (prefers APFS venv with OpenCV YuNet face tracking + Whisper Metal)
+WORKER_PYTHON="python3"
+if [ -x "$HOME/.bangon-postprod-runtime/venv/bin/python3" ]; then
+  WORKER_PYTHON="$HOME/.bangon-postprod-runtime/venv/bin/python3"
+fi
+"$WORKER_PYTHON" services/media-worker/worker.py &
 WORKER_PID=$!
 
 cleanup() {

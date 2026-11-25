@@ -1,7 +1,7 @@
 # Handover — Current Project State
 
-**Last Updated:** 2026-11-25 (v0.3.1 — Transparent Dark Bang On Logo, Streamlined Drag-and-Drop Handover, Simplified Social Channels Modal & Native Controls Polish)
-**Current Stage:** Stages 1–7 + v0.3.1 UX Polish Implemented, Built, and Verified Passing (8/8 E2E Tests Green)
+**Last Updated:** 2026-11-25 (v0.4.0 — Real Whisper Metal ASR, YuNet Face Tracking, Hook-First Psychology Clipping, Multi-Track Clip Timeline Editor, Customizable Shows, Unified Episode Rail & Interactive Spotlight Tour)
+**Current Stage:** Stages 1–7 + v0.4.0 Creator Studio & Real Local AI Engine Verified Passing (8/8 E2E Tests Green)
 
 ## What Is Built & Verified Working
 1. **Backend API (`apps/api`):**

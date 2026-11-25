@@ -151,7 +151,9 @@ export function App() {
       >
         {route.page === 'dashboard' && <DashboardPage onNavigate={setRoute} refreshTick={refreshTick} />}
         {route.page === 'shows' && <ShowsPage user={user} onNavigate={setRoute} />}
-        {route.page === 'episodes' && !route.episodeId && <EpisodesPage user={user} onNavigate={setRoute} />}
+        {route.page === 'episodes' && !route.episodeId && (
+          <EpisodesPage user={user} initialShowId={route.showId} onNavigate={setRoute} />
+        )}
         {route.page === 'episodes' && route.episodeId && (
           <EpisodeWorkspacePage user={user} episodeId={route.episodeId} initialTab={route.episodeTab} onNavigate={setRoute} />
         )}
@@ -183,7 +185,7 @@ export function App() {
         )}
       </AppShell>
 
-      {showTour && <OnboardingTour onComplete={handleCompleteTour} onNavigate={setRoute} />}
+      {showTour && <OnboardingTour route={route} onComplete={handleCompleteTour} onNavigate={setRoute} />}
     </>
   );
 }

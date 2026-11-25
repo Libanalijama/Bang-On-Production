@@ -38,7 +38,13 @@ interface Props {
 export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }: Props) {
   const [data, setData] = useState<Record<string, unknown> | null>(null);
   const [team, setTeam] = useState<Array<{ id: string; name: string; roles: string[] }>>([]);
-  const [tab, setTab] = useState(initialTab || 'overview');
+  function normalizeTab(t?: string): string {
+    if (!t) return 'overview';
+    if (t === 'handover' || t === 'media') return 'footage';
+    return t;
+  }
+
+  const [tab, setTab] = useState(normalizeTab(initialTab));
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [aiBrief, setAiBrief] = useState<{ markdown: string } | null>(null);
@@ -121,7 +127,7 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
   }, [episodeId]);
 
   useEffect(() => {
-    if (initialTab) setTab(initialTab);
+    if (initialTab) setTab(normalizeTab(initialTab));
   }, [initialTab]);
 
   function switchTab(nextTab: string) {
@@ -439,24 +445,66 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
     }
   }
 
-  const tabs = [
-    { id: 'overview', label: 'Overview' },
-    { id: 'handover', label: 'Handover' },
-    { id: 'media', label: `Media (${media.length})` },
-    { id: 'versions', label: `Versions (${versions.length})` },
-    { id: 'clips', label: `Clips (${clips.length})` },
-    { id: 'packaging', label: 'Packaging' },
-    { id: 'publishing', label: `Publishing (${publications.length})` },
+  const stageByKey = (k: string) => progress.stages.find((s) => s.key === k)?.state;
+
+  // ONE unified 6-stage interactive navigation bar (no more confusing duplicate top + bottom rows!)
+  const unifiedStages = [
+    {
+      id: 'overview',
+      num: '01',
+      label: 'Overview',
+      meta: (ep.editor_name as string) || 'Assign editor',
+      done: stageByKey('assigned') === 'completed',
+    },
+    {
+      id: 'footage',
+      num: '02',
+      label: 'Footage',
+      meta: media.length > 0 ? `${media.length} file${media.length === 1 ? '' : 's'}` : 'Upload raw',
+      done: stageByKey('handover') === 'completed' && stageByKey('verified') === 'completed',
+    },
+    {
+      id: 'versions',
+      num: '03',
+      label: 'Cuts & Review',
+      meta: versions.length > 0 ? `${versions.length} cut${versions.length === 1 ? '' : 's'}` : 'No cuts yet',
+      done: stageByKey('review') === 'completed',
+    },
+    {
+      id: 'clips',
+      num: '04',
+      label: 'Clips',
+      meta: clips.length > 0 ? `${clips.length} clip${clips.length === 1 ? '' : 's'}` : 'Clip Factory',
+      done: stageByKey('clips') === 'completed',
+    },
+    {
+      id: 'packaging',
+      num: '05',
+      label: 'Packaging',
+      meta: thumbnails.length > 0 ? `${thumbnails.length} thumb${thumbnails.length === 1 ? '' : 's'}` : 'SEO & Thumbs',
+      done: stageByKey('approved') === 'completed',
+    },
+    {
+      id: 'publishing',
+      num: '06',
+      label: 'Publishing',
+      meta: publications.length > 0 ? `${publications.length} scheduled` : 'Release',
+      done: stageByKey('published') === 'completed',
+    },
   ];
+  const nextPendingStageId = unifiedStages.find((s) => !s.done)?.id || null;
 
   return (
     <div className="space-y-5 max-w-[1440px] mx-auto">
-      {/* Clean Header */}
+      {/* Clean Header with ONE Unified 6-Stage Navigation Rail */}
       <div className="hud-card p-5" style={{ borderTopColor: ep.brand_color as string, borderTopWidth: '3px' }}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <button onClick={() => onNavigate({ page: 'episodes' })} className="text-xs text-slate-400 hover:text-white inline-flex items-center gap-1 mb-2 cursor-pointer">
-              <ArrowLeft className="w-3.5 h-3.5" /> Episodes
+            <button
+              onClick={() => onNavigate({ page: 'episodes', showId: ep.show_id as string })}
+              className="text-xs text-slate-400 hover:text-white inline-flex items-center gap-1 mb-2 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> {ep.show_title as string} Episodes
             </button>
             <div className="flex items-center gap-2.5 flex-wrap">
               <span className="font-mono-tc text-xs font-bold px-2 py-0.5 rounded-md" style={{ backgroundColor: `${ep.brand_color as string}22`, color: ep.brand_color as string }}>
@@ -479,22 +527,16 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
               <button
                 onClick={triggerClipFactory}
                 disabled={!hasVideo}
-                title={hasVideo ? 'Run Clip Factory on this episode' : 'Upload a video first to generate clips'}
+                title={hasVideo ? 'Transcribe speech and find viral clips automatically' : 'Upload a video first to find viral clips'}
                 className={`px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition ${
                   hasVideo
                     ? 'bg-violet-500/20 hover:bg-violet-500/30 border-violet-400/30 text-violet-200 cursor-pointer'
                     : 'bg-white/[0.03] border-white/[0.07] text-slate-500 cursor-not-allowed'
                 }`}
               >
-                <Sparkles className="w-3.5 h-3.5" /> Generate Clips
+                <Sparkles className="w-3.5 h-3.5" /> Find Viral Clips
               </button>
             )}
-            <button
-              onClick={async () => setAiBrief(await api<{ markdown: string }>(`/api/episodes/${episodeId}/ai-brief`))}
-              className="px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/10 text-xs text-slate-200 flex items-center gap-1.5 cursor-pointer"
-            >
-              <Bot className="w-3.5 h-3.5 text-sky-400" /> AI Brief
-            </button>
             {isProducer && (
               <button
                 onClick={archiveEpisode}
@@ -507,7 +549,7 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
           </div>
         </div>
 
-        {/* Clean 8-Step Interactive Progression Bar */}
+        {/* Single Unified 6-Stage Interactive Pipeline Bar (replaces the old double row!) */}
         <div className="mt-5 pt-4 border-t border-white/[0.07] space-y-2.5">
           <div className="h-1.5 w-full rounded-full bg-[#080C15] overflow-hidden">
             <div
@@ -515,32 +557,35 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
               style={{ width: `${progress.percent}%`, backgroundColor: ep.brand_color as string }}
             />
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
-            {progress.stages.map((st, idx) => (
-              <button
-                key={st.key}
-                onClick={() => switchTab(st.tabTarget)}
-                title={st.detail}
-                className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
-                  st.state === 'completed'
-                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
-                    : st.state === 'active'
-                      ? 'bg-sky-500/15 border-sky-400/60 text-sky-100 shadow-[0_0_0_1px_rgba(56,189,248,0.18)]'
-                      : st.state === 'blocked'
-                        ? 'bg-rose-500/15 border-rose-500/40 text-rose-200'
-                        : 'bg-[#0B111E] border-white/[0.05] text-slate-500 hover:text-slate-300 hover:border-white/10'
-                }`}
-              >
-                <div className="flex items-center justify-between text-[10px] font-mono-tc">
-                  <span className="opacity-75">0{idx + 1}</span>
-                  {st.state === 'completed' && <CheckCircle2 className="w-3 h-3 text-emerald-400" />}
-                  {st.state === 'active' && (
-                    <span className="px-1.5 py-0.2 rounded bg-sky-400/20 text-sky-300 font-sans text-[9px] font-semibold">Next</span>
-                  )}
-                </div>
-                <div className="text-xs font-medium mt-1 truncate">{st.label}</div>
-              </button>
-            ))}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+            {unifiedStages.map((st) => {
+              const isSelected = tab === st.id;
+              const isNext = nextPendingStageId === st.id;
+              return (
+                <button
+                  key={st.id}
+                  onClick={() => switchTab(st.id)}
+                  className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                    isSelected
+                      ? 'bg-sky-500/18 border-sky-400/80 text-white shadow-[0_0_0_1px_rgba(56,189,248,0.28)]'
+                      : st.done
+                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-100 hover:border-emerald-400/50'
+                        : 'bg-[#0B111E] border-white/[0.06] text-slate-400 hover:text-slate-200 hover:border-white/15'
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-[10px] font-mono-tc">
+                    <span className={isSelected ? 'text-sky-300 font-bold' : 'opacity-70'}>{st.num}</span>
+                    {st.done ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                    ) : isNext ? (
+                      <span className="px-1.5 py-0.2 rounded bg-sky-400/20 text-sky-300 font-sans text-[9px] font-semibold">Next</span>
+                    ) : null}
+                  </div>
+                  <div className="text-xs font-semibold mt-1 truncate">{st.label}</div>
+                  <div className={`text-[10px] mt-0.5 truncate ${isSelected ? 'text-sky-200/80' : 'text-slate-500'}`}>{st.meta}</div>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -562,43 +607,55 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
         </div>
       )}
 
-      {aiBrief && (
-        <div className="hud-card p-4 space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-sky-300">AI Editing Brief (Claude / Codex / Gemini)</span>
-            <div className="flex gap-2">
-              <button onClick={() => navigator.clipboard.writeText(aiBrief.markdown)} className="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-200 text-xs flex items-center gap-1 cursor-pointer">
-                <ClipboardCopy className="w-3 h-3" /> Copy
-              </button>
-              <button onClick={() => setAiBrief(null)} className="px-2.5 py-1 rounded-lg bg-white/[0.06] text-xs cursor-pointer">Close</button>
-            </div>
-          </div>
-          <pre className="p-3 rounded-xl bg-[#080C15] border border-white/[0.06] text-[11px] font-mono-tc text-slate-300 whitespace-pre-wrap max-h-56 overflow-y-auto">
-            {aiBrief.markdown}
-          </pre>
-        </div>
-      )}
-
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-1.5 border-b border-white/[0.07] pb-2.5">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => switchTab(t.id)}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition ${
-              tab === t.id ? 'bg-sky-500/20 text-sky-200' : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* TAB: OVERVIEW */}
+      {/* STAGE 01: OVERVIEW */}
       {tab === 'overview' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-7 hud-card p-5 space-y-4">
-            <h2 className="font-display text-base font-semibold text-white">Assignment & Brief</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-base font-semibold text-white">Assignment & Editing Notes</h2>
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await api<{ markdown: string }>(`/api/episodes/${episodeId}/ai-brief`);
+                  setAiBrief(res);
+                }}
+                title="Creates a clean copy-paste summary of this episode's notes, files, and feedback to send to an editor or paste into Claude / ChatGPT"
+                className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] border border-white/10 text-[11px] text-slate-300 flex items-center gap-1.5 cursor-pointer"
+              >
+                <Bot className="w-3.5 h-3.5 text-sky-400" /> Copy Brief for Editor / AI
+              </button>
+            </div>
+            {aiBrief && (
+              <div className="p-3.5 rounded-xl bg-[#080C15] border border-sky-400/25 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-semibold text-sky-300">Shareable Editor / AI Handover Brief</div>
+                    <div className="text-[11px] text-slate-400">
+                      Copy & paste this summary into Claude, ChatGPT, or WhatsApp to brief an editor on files, notes, and open revisions.
+                    </div>
+                  </div>
+                  <div className="flex gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(aiBrief.markdown);
+                        setMsg('Copied editor brief to clipboard');
+                        playTone('tick');
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-200 text-xs flex items-center gap-1 cursor-pointer"
+                    >
+                      <ClipboardCopy className="w-3 h-3" /> Copy
+                    </button>
+                    <button type="button" onClick={() => setAiBrief(null)} className="p-1 rounded-lg bg-white/[0.06] text-slate-300 cursor-pointer">
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <pre className="p-2.5 rounded-lg bg-[#0B111E] border border-white/[0.06] text-[11px] font-mono-tc text-slate-300 whitespace-pre-wrap max-h-44 overflow-y-auto">
+                  {aiBrief.markdown}
+                </pre>
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div>
                 <label className="block text-slate-400 mb-1">Editor</label>
@@ -679,8 +736,9 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
         </div>
       )}
 
-      {/* TAB: HANDOVER */}
-      {tab === 'handover' && (
+      {/* STAGE 02: FOOTAGE (Unified Handover + Upload + Media Files — everything in one view!) */}
+      {tab === 'footage' && (
+        <div className="space-y-5">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Left: Handover Summary, Checklist & Single Primary Verification Action */}
           <div className="lg:col-span-6 hud-card p-5 space-y-4">
@@ -1007,13 +1065,8 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
 
             {/* Inline list of files attached to this episode */}
             <div className="pt-2 border-t border-white/[0.07] space-y-2">
-              <div className="flex items-center justify-between text-[11px] text-slate-400">
-                <span>Attached Files</span>
-                {media.length > 0 && (
-                  <button type="button" onClick={() => switchTab('media')} className="text-sky-400 hover:underline cursor-pointer">
-                    Manage all ({media.length}) →
-                  </button>
-                )}
+              <div className="text-[11px] text-slate-400">
+                Attached Files ({media.length})
               </div>
               {media.length === 0 ? (
                 <div className="p-3.5 rounded-xl bg-[#0B111E] border border-white/[0.05] text-center text-[11px] text-slate-500">
@@ -1063,23 +1116,11 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
             </div>
           </div>
         </div>
-      )}
 
-      {/* TAB: MEDIA */}
-      {tab === 'media' && (
-        <div className="hud-card p-5">
-          {media.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-400 space-y-2">
-              <div>No files indexed yet.</div>
-              <button
-                type="button"
-                onClick={() => switchTab('handover')}
-                className="px-3.5 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 hover:bg-sky-500/30 text-xs font-medium cursor-pointer"
-              >
-                Go to Handover & Upload Media
-              </button>
-            </div>
-          ) : (
+        {/* Full Media Management Table (Proxies & Backup Verification right inside Footage stage!) */}
+        {media.length > 0 && (
+          <div className="hud-card p-5 space-y-3">
+            <h3 className="font-display text-sm font-semibold text-white">All Episode Media, Proxies & Backups</h3>
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-white/[0.07] text-slate-400">
@@ -1140,7 +1181,8 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
                 ))}
               </tbody>
             </table>
-          )}
+          </div>
+        )}
         </div>
       )}
 

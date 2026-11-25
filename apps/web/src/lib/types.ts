@@ -38,6 +38,7 @@ export type NavPage =
 
 export interface RouteState {
   page: NavPage;
+  showId?: string;
   episodeId?: string;
   episodeTab?: string;
   deliverableId?: string;

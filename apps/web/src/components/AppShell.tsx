@@ -122,6 +122,7 @@ export function AppShell({
                   return (
                     <button
                       key={item.id}
+                      data-tour={`nav-${item.id}`}
                       onClick={() => onNavigate({ page: item.id })}
                       className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer ${
                         active
@@ -174,9 +175,10 @@ export function AppShell({
 
           <div className="flex items-center gap-2">
             <button
+              data-tour="topbar-tour"
               onClick={onStartTour}
               className="px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] flex items-center gap-1.5 cursor-pointer transition"
-              title="Open Quick Walkthrough"
+              title="Open Interactive Walkthrough"
             >
               <HelpCircle className="w-3.5 h-3.5 text-sky-400" />
               <span>Tour</span>

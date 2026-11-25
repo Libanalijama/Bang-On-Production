@@ -2,6 +2,19 @@
 
 All notable changes to the Bang On Post-Production Management Platform are documented here.
 
+## [0.4.0] — 2026-11-25
+
+### Major AI Clipping, Timeline Studio & Creator UX Overhaul (Full 9-Page Feedback Release)
+- **Real Apple Silicon Whisper Metal Transcription & Zero Preloaded Captions (`services/media-worker/worker.py`):** Installed `ggml-base.en.bin` (`whisper-cli` Metal GPU) with real BPE subword-to-word timestamp merging and sentence segmentation. Captions and titles are now 100% derived from the video's actual spoken words — never preloaded from show tags or fabricated.
+- **Psychology-Driven, Quality-Gated, Hook-First AI Clipping (`services/media-worker/worker.py`, `apps/api/src/routes/clips.ts`):**
+  - Removed forced clip quotas (`Clips/Ep` and arbitrary clip counts). Clip Factory now scores every natural, sentence-aligned moment (15s–55s variable duration) across 5 retention pillars (Hook Psychology, Vocal Energy Dynamics, Story Arc/Payoff, Pacing/WPM, Visual Motion) and outputs ONLY clips clearing the quality bar (`Strict`, `Balanced`, `More Options`).
+  - Automatic **Cold-Open Hook Tease**: scans the middle/climax of each clip for the punchiest 2.2s–4.5s line and automatically splices it at `0:00` before the main build-up when it outscores the natural start.
+- **Real OpenCV YuNet Face-Tracked 9:16 Vertical Reframing:** Installed OpenCV 5.1 + YuNet (`face_detection_yunet_2023mar.onnx`) in `~/.bangon-postprod-runtime/venv`. Auto-framing now detects speaker faces and outputs true full-screen 9:16 vertical video smoothly tracking the speaker (no horizontal letterboxing on solo/talking-head videos!), 2-up vertical split for dual presenters, or panel-safe only for true wide group shots.
+- **Full-Screen Multi-Track Clip Studio Timeline Editor (`apps/web/src/components/ClipTimelineEditor.tsx`):** Replaced the cramped modal with a full timeline editing suite featuring live 9:16 monitor + safe zones + live caption/B-roll preview, **Track 1 (Cold-Open Hook + Main Video trim)**, **Track 2 (Toggleable & styled word-level Captions)**, **Track 3 (Upload/place custom B-Roll images & videos)**, and **Track 4 (Upload/mix Background Music with volume control)** — all rendered natively via FFmpeg.
+- **Customizable Shows & Show-Filtered Episodes (`ShowsPage.tsx`, `EpisodesPage.tsx`, `apps/api/src/routes/production.ts`):** Removed rigid `LF / Clips / Thumbs` template quota badges; added Show **Customize** modal supporting name, code, description, brand color swatches, **custom Show Logo upload** (`POST /api/shows/:id/logo`), default framing, and delete show. Clicking **View Episodes** now filters Episodes strictly to that show.
+- **Unified Single-Rail Episode Workspace (`EpisodeWorkspacePage.tsx`):** Eliminated the duplicate top 8-step bar + bottom 7-tab row; replaced with one unified 6-stage rail (`01 Overview` → `02 Footage` → `03 Cuts & Review` → `04 Clips` → `05 Packaging` → `06 Publishing`) and moved `Copy Brief for Editor / AI` cleanly inside Overview with a plain-English explanation.
+- **Interactive Non-Blurred Spotlight Onboarding Tour (`OnboardingTour.tsx`, `AppShell.tsx`):** Replaced blurry centered modal cards with a real click-locked spotlight walkthrough that highlights the exact sidebar buttons to press, blocks clicks elsewhere (while keeping `Skip Tour` and `×`), and advances automatically as you navigate.
+
 ## [0.3.1] — 2026-11-25
 
 ### Fixed & Polished (Handover Flow, Transparent Dark Logo, Channel Connections & Native Input Audit)
