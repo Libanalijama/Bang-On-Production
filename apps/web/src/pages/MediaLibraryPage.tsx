@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { HardDrive, Play, Search, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { Select } from '../components/Select';
 import { api, formatBytes, prettyStatus, statusColor } from '../lib/api';
 import { playTone } from '../lib/sound';
 import { hasRole, type AuthUser, type RouteState } from '../lib/types';
@@ -52,23 +53,33 @@ export function MediaLibraryPage({ user, onNavigate }: { user: AuthUser; onNavig
             className="w-full pl-8 pr-3 py-1.5 rounded bg-[#070A12] border border-slate-700 text-xs"
           />
         </div>
-        <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="px-3 py-1.5 rounded bg-[#070A12] border border-slate-700 text-xs">
-          <option value="">All Roles</option>
-          <option value="raw_camera">Raw Camera</option>
-          <option value="audio">Audio</option>
-          <option value="graphics">Graphics</option>
-          <option value="review_proxy">Review Proxy</option>
-          <option value="master_export">Master Export</option>
-          <option value="clip_export">Clip Export</option>
-          <option value="thumbnail">Thumbnail</option>
-        </select>
-        <select value={verFilter} onChange={(e) => setVerFilter(e.target.value)} className="px-3 py-1.5 rounded bg-[#070A12] border border-slate-700 text-xs">
-          <option value="">All Verification</option>
-          <option value="received">Received</option>
-          <option value="verified">SHA-256 Verified</option>
-          <option value="backed_up">Backed Up</option>
-          <option value="unverified">Unverified</option>
-        </select>
+        <Select
+          value={roleFilter}
+          onChange={setRoleFilter}
+          className="w-40"
+          options={[
+            { value: '', label: 'All Types' },
+            { value: 'raw_camera', label: 'Raw Footage' },
+            { value: 'audio', label: 'Audio' },
+            { value: 'graphics', label: 'Graphics' },
+            { value: 'review_proxy', label: 'Review Proxy' },
+            { value: 'master_export', label: 'Master Export' },
+            { value: 'clip_export', label: 'Clip Export' },
+            { value: 'thumbnail', label: 'Thumbnail' },
+          ]}
+        />
+        <Select
+          value={verFilter}
+          onChange={setVerFilter}
+          className="w-40"
+          options={[
+            { value: '', label: 'All Statuses' },
+            { value: 'received', label: 'Received' },
+            { value: 'verified', label: 'Verified' },
+            { value: 'backed_up', label: 'Backed Up' },
+            { value: 'unverified', label: 'Unverified' },
+          ]}
+        />
         <button onClick={load} className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer">
           Search
         </button>

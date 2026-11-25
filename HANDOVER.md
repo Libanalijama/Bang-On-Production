@@ -1,7 +1,7 @@
 # Handover — Current Project State
 
-**Last Updated:** 2026-11-25
-**Current Stage:** Stages 1–7 Core Platform Implemented, Built, and Verified Passing (7/7 E2E Tests Green)
+**Last Updated:** 2026-11-25 (v0.3.0 — UX Simplification, Custom Dropdowns, AI SEO, Undo/Delete, Social OAuth & Onboarding Tour)
+**Current Stage:** Stages 1–7 + Creator UX Overhaul Implemented, Built, and Verified Passing (8/8 E2E Tests Green)
 
 ## What Is Built & Verified Working
 1. **Backend API (`apps/api`):**

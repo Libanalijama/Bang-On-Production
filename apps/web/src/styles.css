@@ -1,18 +1,18 @@
 @import "tailwindcss";
 
 :root {
-  --bg-obsidian: #070a12;
+  --bg-obsidian: #080c15;
   --bg-navy: #0c1220;
-  --bg-panel: #121a2b;
-  --bg-panel-hover: #18233a;
-  --border-subtle: rgba(148, 163, 184, 0.14);
+  --bg-panel: #111827;
+  --bg-panel-hover: #172135;
+  --border-subtle: rgba(255, 255, 255, 0.08);
   --border-glow: rgba(56, 189, 248, 0.35);
 }
 
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: var(--bg-obsidian);
-  color: #f4f7fb;
+  color: #f1f5f9;
 }
 
 .font-display {
@@ -26,20 +26,36 @@ body {
 }
 
 .hud-card {
-  background: linear-gradient(180deg, rgba(18, 26, 43, 0.96) 0%, rgba(12, 18, 32, 0.98) 100%);
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  border-radius: 10px;
+  background: #101726;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  border-radius: 14px;
 }
 
 .hud-card-interactive {
-  transition: border-color 180ms ease, transform 180ms ease, background-color 180ms ease;
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
 }
 .hud-card-interactive:hover {
-  border-color: rgba(56, 189, 248, 0.4);
+  border-color: rgba(56, 189, 248, 0.32);
+  background: #141e32;
 }
 
 .rating-shield {
   clip-path: polygon(0 0, 100% 0, 100% 80%, 50% 100%, 0 80%);
+}
+
+@keyframes dropdown-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.dropdown-pop {
+  animation: dropdown-pop 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes factory-shimmer {
@@ -66,18 +82,17 @@ body {
   transition-duration: 0.01ms !important;
 }
 
-/* Custom subtle dark scrollbars */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #070a12;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
-  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: rgba(148, 163, 184, 0.38);
 }

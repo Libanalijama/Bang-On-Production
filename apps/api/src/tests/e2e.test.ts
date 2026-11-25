@@ -594,4 +594,44 @@ test('Bang On Post-Production — Full End-to-End Verification Suite (Tests 1–
     const epObj = g.objectives.find((o) => o.metric_key === 'episodes_approved');
     assert.ok(epObj && epObj.current_value >= 1, 'Monthly approved episodes objective must reflect real DB count');
   });
+
+  // =========================================================================
+  // TEST 8: AI SEO Generator, Delete/Undo Controls & Social OAuth Config
+  // =========================================================================
+  await t.test('Test 8 — AI SEO Generator, Undo/Delete Publishing & Comments, and Social Integrations', async () => {
+    // 1. AI SEO Generator creates show-tailored titles, alt titles, description, keywords, hashtags
+    const seo = await req('POST', `/api/deliverables/${tgiqLongFormDelId}/packaging/ai-generate`, { token: producerToken });
+    assert.equal(seo.status, 200);
+    const sug = seo.json.suggestion as { primary_title: string; alt_titles: string[]; description: string; hashtags: string[]; keywords: string[] };
+    assert.ok(sug.primary_title.includes('The Game In Question'));
+    assert.equal(sug.alt_titles.length, 3);
+    assert.ok(sug.hashtags.includes('#TGIQ'));
+
+    // 2. Undo / Delete published or scheduled post cleanly reverts status back to approved
+    const calBefore = await req('GET', '/api/publishing/calendar', { token: producerToken });
+    const itemsBefore = calBefore.json.items as Array<{ id: string; deliverable_id: string }>;
+    assert.ok(itemsBefore.length >= 1);
+    const delPub = await req('DELETE', `/api/publishing/${itemsBefore[0].id}`, { token: producerToken });
+    assert.equal(delPub.status, 200);
+    assert.equal(delPub.json.revertedTo, 'approved');
+
+    // 3. Delete comment works for author / producer
+    const tempComment = await req('POST', `/api/versions/${tgiqV2Id}/comments`, {
+      token: producerToken,
+      body: { comment_type: 'timestamp', timestamp_seconds: 1.5, body: 'Temporary note to delete' },
+    });
+    assert.equal(tempComment.status, 201);
+    const delCmt = await req('DELETE', `/api/comments/${tempComment.json.id}`, { token: producerToken });
+    assert.equal(delCmt.status, 200);
+
+    // 4. Social OAuth config saves & YouTube OAuth start builds valid Google consent URL
+    const saveSoc = await req('PUT', '/api/integrations/social', {
+      token: producerToken,
+      body: { youtube: { clientId: 'test-client-id.apps.googleusercontent.com', clientSecret: 'test-secret' } },
+    });
+    assert.equal(saveSoc.status, 200);
+    const ytStart = await req('GET', '/api/oauth/youtube/start', { token: producerToken });
+    assert.equal(ytStart.status, 200);
+    assert.ok(String(ytStart.json.authUrl).startsWith('https://accounts.google.com/o/oauth2/v2/auth'));
+  });
 });

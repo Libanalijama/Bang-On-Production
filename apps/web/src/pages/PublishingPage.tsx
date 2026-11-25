@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, CheckCircle2, ExternalLink, Plus, RotateCw, Send } from 'lucide-react';
+import { Calendar, CheckCircle2, ExternalLink, Link2, Plus, RotateCw, Trash2, UploadCloud, X } from 'lucide-react';
+import { Select } from '../components/Select';
 import { api, prettyStatus, statusColor } from '../lib/api';
 import { playTone } from '../lib/sound';
 import { hasRole, type AuthUser } from '../lib/types';
@@ -8,7 +9,11 @@ export function PublishingPage({ user }: { user: AuthUser }) {
   const [items, setItems] = useState<Array<Record<string, unknown>>>([]);
   const [ready, setReady] = useState<Array<Record<string, unknown>>>([]);
   const [accounts, setAccounts] = useState<Array<Record<string, unknown>>>([]);
+  const [socialStatus, setSocialStatus] = useState<Record<string, Record<string, unknown>>>({});
+
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [connectOpen, setConnectOpen] = useState(false);
+
   const [form, setForm] = useState({
     deliverable_id: '',
     video_version_id: '',
@@ -18,21 +23,33 @@ export function PublishingPage({ user }: { user: AuthUser }) {
     scheduled_for: new Date(Date.now() + 86400_000).toISOString().slice(0, 16),
     title: '',
     description: '',
-    manual_instructions: '',
   });
+
+  const [oauthForm, setOauthForm] = useState({
+    ytClientId: '',
+    ytClientSecret: '',
+    igUserId: '',
+    igAccessToken: '',
+    ttClientKey: '',
+    ttClientSecret: '',
+  });
+
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
   const canPublish = hasRole(user, ['admin', 'producer', 'publisher']);
+  const isProducer = hasRole(user, ['admin', 'producer']);
 
   async function load() {
-    const [cal, acc] = await Promise.all([
+    const [cal, acc, soc] = await Promise.all([
       api<{ items: Array<Record<string, unknown>>; readyToSchedule: Array<Record<string, unknown>> }>('/api/publishing/calendar'),
       api<{ accounts: Array<Record<string, unknown>> }>('/api/publishing/accounts'),
+      api<{ configuredApps: Record<string, Record<string, unknown>> }>('/api/integrations/social'),
     ]);
     setItems(cal.items);
     setReady(cal.readyToSchedule);
     setAccounts(acc.accounts);
+    setSocialStatus(soc.configuredApps || {});
     if (!form.publishing_account_id && acc.accounts[0]) {
       setForm((f) => ({
         ...f,
@@ -60,231 +77,333 @@ export function PublishingPage({ user }: { user: AuthUser }) {
     try {
       await api('/api/publishing/schedule', {
         method: 'POST',
-        body: {
-          ...form,
-          scheduled_for: new Date(form.scheduled_for).toISOString(),
-        },
+        body: { ...form, scheduled_for: new Date(form.scheduled_for).toISOString() },
       });
       playTone('success');
       setScheduleOpen(false);
-      setMsg('Approved deliverable scheduled on Publishing Calendar!');
+      setMsg('Scheduled on Publishing Calendar.');
       load();
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : 'Scheduling blocked');
+      setErr(ex instanceof Error ? ex.message : 'Could not schedule');
     }
+  }
+
+  async function undoPublication(id: string, title: string) {
+    if (!window.confirm(`Undo & remove "${title}"? The video will stay Approved so you can re-schedule anytime.`)) return;
+    setErr('');
+    await api(`/api/publishing/${id}`, { method: 'DELETE' });
+    playTone('tick');
+    setMsg(`Removed "${title}" and restored status to Approved.`);
+    load();
   }
 
   async function confirmManualPublish(id: string) {
-    const url = window.prompt('Enter the verified live published post URL (e.g. https://youtube.com/watch?v=...):');
+    const url = window.prompt('Paste the live video URL (e.g. https://youtube.com/watch?v=...):');
     if (!url) return;
     setErr('');
     try {
-      await api(`/api/publishing/${id}/confirm-manual`, {
-        method: 'POST',
-        body: { published_url: url.trim() },
-      });
+      await api(`/api/publishing/${id}/confirm-manual`, { method: 'POST', body: { published_url: url.trim() } });
       playTone('milestone');
-      setMsg('Publication recorded with live URL!');
+      setMsg('Marked as published.');
       load();
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : 'Confirmation failed');
+      setErr(ex instanceof Error ? ex.message : 'Invalid URL or error');
     }
   }
 
-  async function attemptDirectApi(id: string) {
+  async function uploadDirectToYouTube(id: string) {
     setErr('');
     try {
-      await api(`/api/publishing/${id}/execute-api`, { method: 'POST' });
+      const res = await api<{ publishedUrl: string }>(`/api/publishing/${id}/upload-youtube`, { method: 'POST' });
+      playTone('milestone');
+      setMsg(`Uploaded & scheduled on YouTube: ${res.publishedUrl}`);
       load();
     } catch (ex) {
       playTone('error');
-      setErr(ex instanceof Error ? ex.message : 'Direct API publish failed');
+      setErr(ex instanceof Error ? ex.message : 'YouTube upload failed');
       load();
+    }
+  }
+
+  async function saveSocialKeys(e: React.FormEvent) {
+    e.preventDefault();
+    setErr('');
+    await api('/api/integrations/social', {
+      method: 'PUT',
+      body: {
+        youtube: oauthForm.ytClientId || oauthForm.ytClientSecret ? { clientId: oauthForm.ytClientId, clientSecret: oauthForm.ytClientSecret } : undefined,
+        instagram: oauthForm.igUserId || oauthForm.igAccessToken ? { igUserId: oauthForm.igUserId, accessToken: oauthForm.igAccessToken } : undefined,
+        tiktok: oauthForm.ttClientKey || oauthForm.ttClientSecret ? { clientKey: oauthForm.ttClientKey, clientSecret: oauthForm.ttClientSecret } : undefined,
+      },
+    });
+    playTone('success');
+    setMsg('Saved channel API credentials.');
+    load();
+  }
+
+  async function startYouTubeOAuth() {
+    setErr('');
+    try {
+      const res = await api<{ authUrl: string }>('/api/oauth/youtube/start?accountId=pub-yt-main');
+      window.open(res.authUrl, '_blank');
+    } catch (ex) {
+      setErr(ex instanceof Error ? ex.message : 'Add Google Client ID & Secret first');
     }
   }
 
   return (
-    <div className="space-y-4 max-w-[1550px] mx-auto">
+    <div className="space-y-5 max-w-[1400px] mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="text-[10px] font-display uppercase tracking-widest text-emerald-400 font-bold">
-            Cross-Platform Distribution · Approved Versions Only
-          </div>
-          <h1 className="font-display text-2xl font-bold text-white">Publishing Calendar</h1>
+          <h1 className="font-display text-2xl font-bold text-white">Publishing</h1>
+          <p className="text-xs text-slate-400 mt-0.5">Schedule and publish approved episodes and clips</p>
         </div>
-        {canPublish && (
-          <button
-            onClick={() => setScheduleOpen((o) => !o)}
-            className="px-3.5 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-[#070A12] font-display font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" /> Schedule Approved Cut
-          </button>
+        <div className="flex items-center gap-2">
+          {isProducer && (
+            <button
+              onClick={() => setConnectOpen(true)}
+              className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs text-slate-200 font-medium flex items-center gap-1.5 cursor-pointer"
+            >
+              <Link2 className="w-3.5 h-3.5 text-sky-400" /> Connect Channels
+            </button>
+          )}
+          {canPublish && (
+            <button
+              onClick={() => setScheduleOpen(true)}
+              className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#070A12] font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" /> Schedule Release
+            </button>
+          )}
+        </div>
+      </div>
+
+      {msg && <div className="px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-300">{msg}</div>}
+      {err && <div className="px-4 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300">{err}</div>}
+
+      {/* Scheduled & Published Releases with Undo/Delete */}
+      <div className="space-y-3">
+        {items.map((it) => {
+          const isYt = it.platform === 'youtube' || it.platform === 'youtube_shorts';
+          const isConnected = it.auth_mode === 'oauth_connected';
+          return (
+            <div
+              key={it.id as string}
+              className="hud-card p-4 flex flex-wrap items-center justify-between gap-4"
+              style={{ borderLeftColor: it.brand_color as string, borderLeftWidth: '3px' }}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-mono-tc text-xs font-semibold text-slate-300">{it.episode_code as string}</span>
+                  <span className="px-2 py-0.5 rounded-md bg-white/[0.06] text-[11px] text-slate-300">{prettyStatus(it.platform as string)}</span>
+                  <span className="text-sm font-semibold text-white">{it.title as string}</span>
+                  <span className={`px-2 py-0.5 rounded-md border text-[11px] ${statusColor(it.status as string)}`}>
+                    {prettyStatus(it.status as string)}
+                  </span>
+                </div>
+                <div className="text-xs text-slate-400 mt-1">
+                  {it.account_name as string} · V{it.version_number as number} · {new Date(it.scheduled_for as string).toLocaleString()}
+                </div>
+                {Boolean(it.last_error) && <div className="text-xs text-rose-300 mt-1">{String(it.last_error)}</div>}
+                {Boolean(it.published_url) && (
+                  <a href={it.published_url as string} target="_blank" rel="noreferrer" className="text-xs text-sky-400 hover:underline inline-flex items-center gap-1 mt-1">
+                    {it.published_url as string} <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+              </div>
+
+              {canPublish && (
+                <div className="flex items-center gap-2">
+                  {it.status === 'failed' && (
+                    <button
+                      onClick={async () => {
+                        await api(`/api/publishing/${it.id}/retry`, { method: 'POST' });
+                        load();
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 text-xs flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCw className="w-3.5 h-3.5" /> Retry
+                    </button>
+                  )}
+                  {it.status !== 'published' && isYt && isConnected && (
+                    <button
+                      onClick={() => uploadDirectToYouTube(it.id as string)}
+                      className="px-3 py-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 text-[#070A12] font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <UploadCloud className="w-3.5 h-3.5" /> Upload to YouTube
+                    </button>
+                  )}
+                  {it.status !== 'published' && (
+                    <button
+                      onClick={() => confirmManualPublish(it.id as string)}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-[#070A12] font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Confirm Live URL
+                    </button>
+                  )}
+                  <button
+                    onClick={() => undoPublication(it.id as string, it.title as string)}
+                    className="p-2 rounded-lg bg-white/[0.04] hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 cursor-pointer"
+                    title="Undo / Delete"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        {items.length === 0 && (
+          <div className="hud-card p-12 text-center text-xs text-slate-400">
+            <Calendar className="w-8 h-8 mx-auto mb-2 text-slate-600" />
+            Nothing scheduled yet. Approve a video or clip, then click <strong>Schedule Release</strong>.
+          </div>
         )}
       </div>
 
-      {msg && <div className="p-3 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-xs text-emerald-300">{msg}</div>}
-      {err && <div className="p-3 rounded-lg bg-rose-500/15 border border-rose-500/40 text-xs text-rose-300">{err}</div>}
-
+      {/* Schedule Release Modal */}
       {scheduleOpen && (
-        <form onSubmit={schedulePost} className="hud-card p-4 border-t-2 border-t-emerald-400 space-y-3 text-xs">
-          {ready.length === 0 ? (
-            <div className="text-amber-300">
-              No approved video versions available yet. Approve a long-form version in Reviews or a short-form clip in Clip Factory first.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <select
-                value={form.deliverable_id}
-                onChange={(e) => {
-                  const chosen = ready.find((r) => r.deliverable_id === e.target.value);
-                  if (chosen) {
-                    setForm({
-                      ...form,
-                      deliverable_id: chosen.deliverable_id as string,
-                      video_version_id: chosen.approved_version_id as string,
-                      title: chosen.title as string,
-                    });
-                  }
-                }}
-                className="px-3 py-2 rounded bg-[#070A12] border border-slate-700"
-              >
-                {ready.map((r) => (
-                  <option key={r.deliverable_id as string} value={r.deliverable_id as string}>
-                    {r.episode_code as string} · {r.title as string} (Approved V{r.version_number as number})
-                  </option>
-                ))}
-              </select>
-              <select
-                value={form.publishing_account_id}
-                onChange={(e) => {
-                  const acc = accounts.find((a) => a.id === e.target.value);
-                  setForm({
-                    ...form,
-                    publishing_account_id: e.target.value,
-                    platform: (acc?.platform as string) || 'youtube',
-                  });
-                }}
-                className="px-3 py-2 rounded bg-[#070A12] border border-slate-700"
-              >
-                {accounts.map((a) => (
-                  <option key={a.id as string} value={a.id as string}>
-                    {a.account_name as string} ({prettyStatus(a.auth_mode as string)})
-                  </option>
-                ))}
-              </select>
-              <input
-                type="datetime-local"
-                value={form.scheduled_for}
-                onChange={(e) => setForm({ ...form, scheduled_for: e.target.value })}
-                className="px-3 py-2 rounded bg-[#070A12] border border-slate-700"
-              />
-              <input
-                required
-                value={form.title}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
-                placeholder="Platform Release Title"
-                className="md:col-span-2 px-3 py-2 rounded bg-[#070A12] border border-slate-700"
-              />
-              <select value={form.publish_mode} onChange={(e) => setForm({ ...form, publish_mode: e.target.value })} className="px-3 py-2 rounded bg-[#070A12] border border-slate-700">
-                <option value="manual">Manual Publish Workflow (Verified URL)</option>
-                <option value="direct_api">Direct Platform API (Requires OAuth)</option>
-              </select>
-              <textarea
-                rows={2}
-                value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-                placeholder="Platform description / caption / hashtags..."
-                className="md:col-span-3 px-3 py-2 rounded bg-[#070A12] border border-slate-700"
-              />
-              <div className="md:col-span-3 flex justify-end gap-2">
-                <button type="button" onClick={() => setScheduleOpen(false)} className="px-3 py-1.5 rounded bg-slate-800 cursor-pointer">Cancel</button>
-                <button type="submit" className="px-4 py-1.5 rounded bg-emerald-400 text-[#070A12] font-bold cursor-pointer">Schedule Release</button>
-              </div>
-            </div>
-          )}
-        </form>
-      )}
-
-      {/* Scheduled & Published Releases */}
-      <div className="space-y-2.5">
-        {items.map((it) => (
-          <div
-            key={it.id as string}
-            className="hud-card p-4 flex flex-wrap items-center justify-between gap-3"
-            style={{ borderLeftColor: it.brand_color as string, borderLeftWidth: '3px' }}
-          >
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-mono-tc text-xs font-bold" style={{ color: it.brand_color as string }}>
-                  {it.episode_code as string}
-                </span>
-                <span className="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-display uppercase text-slate-200">
-                  {prettyStatus(it.platform as string)}
-                </span>
-                <span className="text-sm font-semibold text-white">{it.title as string}</span>
-                <span className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${statusColor(it.status as string)}`}>
-                  {prettyStatus(it.status as string)}
-                </span>
-              </div>
-              <div className="text-xs text-slate-400 mt-1 font-mono-tc">
-                {it.account_name as string} · Approved V{it.version_number as number} · Scheduled {new Date(it.scheduled_for as string).toLocaleString()}
-              </div>
-              {Boolean(it.export_file_path) && (
-                <div className="text-[11px] font-mono-tc text-slate-500 mt-0.5">Export File: {String(it.export_file_path)}</div>
-              )}
-              {Boolean(it.last_error) && (
-                <div className="text-xs text-rose-300 mt-1">{String(it.last_error)}</div>
-              )}
-              {Boolean(it.published_url) && (
-                <a
-                  href={it.published_url as string}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-xs text-sky-400 hover:underline inline-flex items-center gap-1 mt-1"
-                >
-                  {it.published_url as string} <ExternalLink className="w-3 h-3" />
-                </a>
-              )}
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <form onSubmit={schedulePost} className="w-full max-w-lg rounded-2xl bg-[#0F172A] border border-white/12 p-6 space-y-4 dropdown-pop text-xs">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold text-white">Schedule Approved Cut</h2>
+              <button type="button" onClick={() => setScheduleOpen(false)} className="p-1 text-slate-400 hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
 
-            {canPublish && it.status !== 'published' && (
-              <div className="flex items-center gap-2">
-                {it.status === 'failed' && (
-                  <button
-                    onClick={async () => {
-                      await api(`/api/publishing/${it.id}/retry`, { method: 'POST' });
-                      load();
+            {ready.length === 0 ? (
+              <div className="py-4 text-amber-300">Approve a video in Reviews or a clip in Clip Factory before scheduling.</div>
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-slate-400 mb-1">Approved Video</label>
+                  <Select
+                    value={form.deliverable_id}
+                    onChange={(val) => {
+                      const chosen = ready.find((r) => r.deliverable_id === val);
+                      if (chosen) {
+                        setForm({
+                          ...form,
+                          deliverable_id: chosen.deliverable_id as string,
+                          video_version_id: chosen.approved_version_id as string,
+                          title: chosen.title as string,
+                        });
+                      }
                     }}
-                    className="px-2.5 py-1.5 rounded bg-amber-500/20 text-amber-300 text-xs flex items-center gap-1 cursor-pointer"
-                  >
-                    <RotateCw className="w-3.5 h-3.5" /> Retry
-                  </button>
-                )}
-                {it.publish_mode === 'direct_api' && (
-                  <button
-                    onClick={() => attemptDirectApi(it.id as string)}
-                    className="px-2.5 py-1.5 rounded bg-sky-500/20 text-sky-300 text-xs flex items-center gap-1 cursor-pointer"
-                  >
-                    <Send className="w-3.5 h-3.5" /> Push via API
-                  </button>
-                )}
-                <button
-                  onClick={() => confirmManualPublish(it.id as string)}
-                  className="px-3 py-1.5 rounded bg-emerald-400 text-[#070A12] font-bold text-xs flex items-center gap-1 cursor-pointer"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Confirm Live URL
-                </button>
+                    className="w-full"
+                    options={ready.map((r) => ({
+                      value: r.deliverable_id as string,
+                      label: `${r.episode_code} · ${r.title} (V${r.version_number})`,
+                      dotColor: r.brand_color as string,
+                    }))}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-slate-400 mb-1">Channel</label>
+                    <Select
+                      value={form.publishing_account_id}
+                      onChange={(val) => {
+                        const acc = accounts.find((a) => a.id === val);
+                        setForm({
+                          ...form,
+                          publishing_account_id: val,
+                          platform: (acc?.platform as string) || 'youtube',
+                          publish_mode: acc?.auth_mode === 'oauth_connected' ? 'direct_api' : 'manual',
+                        });
+                      }}
+                      className="w-full"
+                      options={accounts.map((a) => ({
+                        value: a.id as string,
+                        label: `${a.account_name}${a.auth_mode === 'oauth_connected' ? ' (Connected)' : ''}`,
+                      }))}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-400 mb-1">Date & Time</label>
+                    <input
+                      type="datetime-local"
+                      value={form.scheduled_for}
+                      onChange={(e) => setForm({ ...form, scheduled_for: e.target.value })}
+                      className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-slate-400 mb-1">Post Title</label>
+                  <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10" />
+                </div>
+                <div>
+                  <label className="block text-slate-400 mb-1">Description / Caption</label>
+                  <textarea rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-[#0B111E] border border-white/10" />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setScheduleOpen(false)} className="px-4 py-2 rounded-lg bg-white/[0.06] cursor-pointer">Cancel</button>
+                  <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-400 text-[#070A12] font-semibold cursor-pointer">Schedule</button>
+                </div>
               </div>
             )}
-          </div>
-        ))}
-        {items.length === 0 && (
-          <div className="hud-card p-10 text-center text-xs text-slate-400">
-            <Calendar className="w-8 h-8 mx-auto mb-2 text-slate-600" />
-            Publishing calendar is clear. Approve a video version or short-form clip to schedule it here.
-          </div>
-        )}
-      </div>
+          </form>
+        </div>
+      )}
+
+      {/* Connect Social APIs Modal (YouTube, Instagram, TikTok) */}
+      {connectOpen && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <form onSubmit={saveSocialKeys} className="w-full max-w-lg rounded-2xl bg-[#0F172A] border border-white/12 p-6 space-y-4 dropdown-pop text-xs max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold text-white">Connect Social Channels</h2>
+              <button type="button" onClick={() => setConnectOpen(false)} className="p-1 text-slate-400 hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
+            </div>
+
+            {/* YouTube */}
+            <div className="p-3.5 rounded-xl bg-[#0B111E] border border-white/[0.07] space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-white">YouTube & YouTube Analytics</span>
+                <span className="text-[11px] text-slate-400">
+                  {socialStatus.youtube?.hasClientId ? 'App Keys Saved' : 'Needs Google OAuth Keys'}
+                </span>
+              </div>
+              <input placeholder="Google OAuth Client ID" value={oauthForm.ytClientId} onChange={(e) => setOauthForm({ ...oauthForm, ytClientId: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10" />
+              <input type="password" placeholder="Google OAuth Client Secret" value={oauthForm.ytClientSecret} onChange={(e) => setOauthForm({ ...oauthForm, ytClientSecret: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10" />
+              <div className="text-[11px] text-slate-500 font-mono-tc">
+                Redirect URI: {String(socialStatus.youtube?.redirectUri || 'http://127.0.0.1:4000/api/oauth/youtube/callback')}
+              </div>
+              <button type="button" onClick={startYouTubeOAuth} className="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 font-medium cursor-pointer">
+                Sign in with Google / Connect YouTube
+              </button>
+            </div>
+
+            {/* Instagram */}
+            <div className="p-3.5 rounded-xl bg-[#0B111E] border border-white/[0.07] space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-white">Instagram Reels (Graph API)</span>
+                <span className="text-[11px] text-slate-400">{socialStatus.instagram?.hasAccessToken ? 'Connected' : 'Business Account Required'}</span>
+              </div>
+              <input placeholder="Instagram Business Account ID" value={oauthForm.igUserId} onChange={(e) => setOauthForm({ ...oauthForm, igUserId: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10" />
+              <input type="password" placeholder="Long-lived Meta Graph Access Token" value={oauthForm.igAccessToken} onChange={(e) => setOauthForm({ ...oauthForm, igAccessToken: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10" />
+            </div>
+
+            {/* TikTok */}
+            <div className="p-3.5 rounded-xl bg-[#0B111E] border border-white/[0.07] space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-white">TikTok Content Posting API</span>
+                <span className="text-[11px] text-slate-400">{socialStatus.tiktok?.hasClientKey ? 'App Keys Saved' : 'Requires TikTok App Review'}</span>
+              </div>
+              <input placeholder="TikTok Client Key" value={oauthForm.ttClientKey} onChange={(e) => setOauthForm({ ...oauthForm, ttClientKey: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10" />
+              <input type="password" placeholder="TikTok Client Secret" value={oauthForm.ttClientSecret} onChange={(e) => setOauthForm({ ...oauthForm, ttClientSecret: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10" />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setConnectOpen(false)} className="px-4 py-2 rounded-lg bg-white/[0.06] cursor-pointer">Close</button>
+              <button type="submit" className="px-4 py-2 rounded-lg bg-sky-400 text-[#070A12] font-semibold cursor-pointer">Save Credentials</button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

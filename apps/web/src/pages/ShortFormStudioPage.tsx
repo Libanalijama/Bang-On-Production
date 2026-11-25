@@ -1,18 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import {
-  CheckCircle2,
-  Cpu,
-  Grid,
-  List,
-  Play,
-  RefreshCw,
-  RotateCw,
-  Scissors,
-  Sliders,
-  Sparkles,
-  X,
-  XCircle,
-} from 'lucide-react';
+import { CheckCircle2, Cpu, Grid, List, Play, RefreshCw, RotateCw, Scissors, Sliders, Sparkles, Trash2, X, XCircle } from 'lucide-react';
+import { Select } from '../components/Select';
 import { api, prettyStatus, statusColor } from '../lib/api';
 import { playTone } from '../lib/sound';
 import { hasRole, type AuthUser } from '../lib/types';
@@ -24,12 +12,12 @@ interface Props {
 }
 
 const FACTORY_STAGES = [
-  { key: 'extracting_audio', label: 'Audio Extract', jobs: ['transcribe'] },
-  { key: 'transcribing_speech', label: 'Transcription', jobs: ['transcribe'] },
-  { key: 'analyzing_audio_energy', label: 'Highlight AI', jobs: ['detect_highlights'] },
-  { key: 'calculating_reframe_path', label: 'Reframing', jobs: ['render_clip'] },
-  { key: 'generating_ass_captions', label: 'Captions & Logo', jobs: ['render_clip'] },
-  { key: 'rendering_video', label: 'Video Render', jobs: ['render_clip'] },
+  { key: 'audio', label: 'Audio Extract', jobs: ['transcribe'] },
+  { key: 'asr', label: 'Transcription', jobs: ['transcribe'] },
+  { key: 'hl', label: 'Highlight AI', jobs: ['detect_highlights'] },
+  { key: 'ref', label: 'Reframing', jobs: ['render_clip'] },
+  { key: 'cap', label: 'Captions', jobs: ['render_clip'] },
+  { key: 'ren', label: 'Render', jobs: ['render_clip'] },
 ];
 
 export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props) {
@@ -47,17 +35,9 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
   const [sortBy, setSortBy] = useState('score');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-  // Generate Clips Modal
   const [genOpen, setGenOpen] = useState(false);
-  const [genForm, setGenForm] = useState({
-    episode_id: '',
-    target_count: 4,
-    framing_mode: 'split_2up',
-    aspect_ratio: '9:16',
-    auto_render: true,
-  });
+  const [genForm, setGenForm] = useState({ episode_id: '', target_count: 4, framing_mode: 'split_2up', aspect_ratio: '9:16', auto_render: true });
 
-  // Dedicated Clip Editor State
   const [editorClip, setEditorClip] = useState<Record<string, unknown> | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editHook, setEditHook] = useState('');
@@ -90,9 +70,7 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
     setJobs(jRes.jobs);
     setEpisodes(eRes.episodes);
     setPresets(pRes);
-    if (!genForm.episode_id && eRes.episodes[0]) {
-      setGenForm((f) => ({ ...f, episode_id: eRes.episodes[0].id as string }));
-    }
+    if (!genForm.episode_id && eRes.episodes[0]) setGenForm((f) => ({ ...f, episode_id: eRes.episodes[0].id as string }));
     if (initialClipId && !editorClip) {
       const target = cRes.clips.find((c) => c.id === initialClipId);
       if (target) openClipEditor(target);
@@ -129,11 +107,7 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
         .filter(Boolean)
         .map((line, i, arr) => {
           const span = Math.max(1, editEnd - editStart) / arr.length;
-          return {
-            start_seconds: Number((editStart + i * span).toFixed(2)),
-            end_seconds: Number((editStart + (i + 1) * span).toFixed(2)),
-            text: line,
-          };
+          return { start_seconds: Number((editStart + i * span).toFixed(2)), end_seconds: Number((editStart + (i + 1) * span).toFixed(2)), text: line };
         });
 
       await api(`/api/clips/${editorClip.id}`, {
@@ -151,13 +125,9 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
           edited_captions: customCaps,
         },
       });
-      if (rerender) {
-        await api(`/api/clips/${editorClip.id}/render`, { method: 'POST' });
-        setMsg('Clip edits saved & queued for FFmpeg re-render!');
-      } else {
-        setMsg('Clip edits saved.');
-      }
+      if (rerender) await api(`/api/clips/${editorClip.id}/render`, { method: 'POST' });
       playTone('success');
+      setMsg(rerender ? 'Saved & queued re-render.' : 'Saved.');
       setEditorClip(null);
       load();
     } catch (ex) {
@@ -171,32 +141,39 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
     try {
       await api(`/api/episodes/${genForm.episode_id}/generate-clips`, {
         method: 'POST',
-        body: {
-          target_count: Number(genForm.target_count),
-          framing_mode: genForm.framing_mode,
-          aspect_ratio: genForm.aspect_ratio,
-          auto_render: genForm.auto_render,
-        },
+        body: { target_count: Number(genForm.target_count), framing_mode: genForm.framing_mode, aspect_ratio: genForm.aspect_ratio, auto_render: true },
       });
       playTone('success');
       setGenOpen(false);
-      setMsg('Clip Factory pipeline started! Live stage telemetry updates automatically.');
+      setMsg('Clip Factory started.');
       load();
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : 'Could not launch Clip Factory');
+      setErr(ex instanceof Error ? ex.message : 'Could not start Clip Factory');
+    }
+  }
+
+  async function deleteClip(id: string, title: string) {
+    if (!window.confirm(`Delete clip "${title}"?`)) return;
+    setErr('');
+    try {
+      await api(`/api/clips/${id}`, { method: 'DELETE' });
+      playTone('tick');
+      load();
+    } catch (ex) {
+      setErr(ex instanceof Error ? ex.message : 'Delete failed');
     }
   }
 
   async function batchAction(action: 'render' | 'approve' | 'reject') {
     if (selectedIds.length === 0) return;
-    if (!window.confirm(`Confirm batch ${action.toUpperCase()} for ${selectedIds.length} clip(s)?`)) return;
-    const res = await api<{ succeeded: number; skipped: Array<{ id: string; reason: string }> }>('/api/clips/batch-action', {
+    if (!window.confirm(`Confirm batch ${action} for ${selectedIds.length} clip(s)?`)) return;
+    const res = await api<{ succeeded: number }>('/api/clips/batch-action', {
       method: 'POST',
       body: { action, clip_ids: selectedIds, explicit_confirm: true },
     });
     playTone(action === 'approve' ? 'milestone' : 'success');
     setSelectedIds([]);
-    setMsg(`Batch ${action}: ${res.succeeded} succeeded${res.skipped.length ? `, ${res.skipped.length} skipped` : ''}.`);
+    setMsg(`Updated ${res.succeeded} clip(s).`);
     load();
   }
 
@@ -209,81 +186,74 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
   const runningJobs = jobs.filter((j) => ['queued', 'claimed', 'running'].includes(j.status as string));
 
   return (
-    <div className="space-y-4 max-w-[1600px] mx-auto">
-      {/* Clip Factory Command Header */}
-      <div className="hud-card p-4 border-t-2 border-t-violet-500 flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-5 max-w-[1440px] mx-auto">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="text-[10px] font-display uppercase tracking-[0.2em] text-violet-400 font-bold flex items-center gap-1.5">
-            <Scissors className="w-3.5 h-3.5" /> Bang On Clip Factory · Short-Form Studio
-          </div>
-          <h1 className="font-display text-2xl font-bold text-white">Automatic Clipping & Short-Form Approval</h1>
+          <h1 className="font-display text-2xl font-bold text-white">Clip Factory</h1>
+          <p className="text-xs text-slate-400 mt-0.5">Automatic vertical clips, reframing, captions & approval</p>
         </div>
         <div className="flex items-center gap-2">
           {canEdit && (
             <button
-              onClick={() => setGenOpen((o) => !o)}
-              className="px-4 py-2 rounded-lg bg-gradient-to-r from-violet-500 to-sky-400 text-[#070A12] font-display font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+              onClick={() => setGenOpen(true)}
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-violet-500 to-sky-400 text-[#070A12] font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
             >
               <Sparkles className="w-4 h-4" /> Generate Clips
             </button>
           )}
-          <button onClick={load} className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs flex items-center gap-1 cursor-pointer">
-            <RefreshCw className="w-3.5 h-3.5" /> Refresh
+          <button onClick={load} className="p-2 rounded-xl bg-[#101726] border border-white/[0.08] text-slate-300 cursor-pointer" title="Refresh">
+            <RefreshCw className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {msg && <div className="p-3 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-xs text-emerald-300">{msg}</div>}
-      {err && <div className="p-3 rounded-lg bg-rose-500/15 border border-rose-500/40 text-xs text-rose-300">{err}</div>}
+      {msg && <div className="px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-300">{msg}</div>}
+      {err && <div className="px-4 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300">{err}</div>}
 
-      {/* Visual AI Processing Pipeline Stage Bar (Connected to Real processing_jobs!) */}
-      <div className="hud-card p-4">
-        <div className="flex items-center justify-between mb-3">
-          <span className="font-display text-xs uppercase tracking-wider font-bold text-white flex items-center gap-2">
-            <Cpu className="w-4 h-4 text-violet-400" /> Clip Factory Pipeline Telemetry ({runningJobs.length} active · {jobs.length} total)
+      {/* Clean Pipeline Stage Bar */}
+      <div className="hud-card p-4 space-y-3">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-medium text-white flex items-center gap-2">
+            <Cpu className="w-4 h-4 text-violet-400" /> Pipeline Status
           </span>
+          <span className="text-slate-400">{runningJobs.length > 0 ? `${runningJobs.length} running` : 'Idle'}</span>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mb-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
           {FACTORY_STAGES.map((st, idx) => {
             const activeHere = runningJobs.some((j) => st.jobs.includes(j.job_type as string) && j.status === 'running');
             const doneCount = jobs.filter((j) => st.jobs.includes(j.job_type as string) && j.status === 'completed').length;
             return (
               <div
                 key={st.key}
-                className={`p-2.5 rounded-lg border text-xs ${
+                className={`p-2.5 rounded-xl border text-xs ${
                   activeHere
-                    ? 'bg-violet-500/15 border-violet-400 text-violet-200'
+                    ? 'bg-violet-500/15 border-violet-400/50 text-violet-200'
                     : doneCount > 0
-                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
-                      : 'bg-[#080D18] border-slate-800 text-slate-500'
+                      ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200'
+                      : 'bg-[#0B111E] border-white/[0.06] text-slate-500'
                 }`}
               >
-                <div className="flex items-center justify-between font-mono-tc text-[10px]">
-                  <span>STAGE 0{idx + 1}</span>
-                  <span>{activeHere ? 'LIVE' : doneCount > 0 ? `${doneCount}✓` : 'IDLE'}</span>
+                <div className="flex justify-between font-mono-tc text-[10px]">
+                  <span>0{idx + 1}</span>
+                  <span>{activeHere ? 'Live' : doneCount > 0 ? `${doneCount}✓` : '—'}</span>
                 </div>
-                <div className="font-display font-bold mt-0.5">{st.label}</div>
+                <div className="font-medium mt-0.5">{st.label}</div>
                 {activeHere && <div className="h-1 mt-1.5 rounded-full progress-active-shimmer" />}
               </div>
             );
           })}
         </div>
 
-        {/* Recent Worker Jobs Queue with Retry/Cancel */}
-        {jobs.length > 0 && (
-          <div className="space-y-1.5 max-h-36 overflow-y-auto pt-2 border-t border-slate-800/80">
-            {jobs.slice(0, 8).map((j) => (
-              <div key={j.id as string} className="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-[#070A12] px-2.5 py-1.5 rounded border border-slate-800/80">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold ${statusColor(j.status as string)}`}>
-                    {j.status as string}
+        {jobs.some((j) => j.status === 'failed' || j.status === 'running') && (
+          <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
+            {jobs
+              .filter((j) => j.status === 'failed' || j.status === 'running')
+              .slice(0, 4)
+              .map((j) => (
+                <div key={j.id as string} className="flex items-center justify-between text-xs bg-[#0B111E] px-3 py-2 rounded-lg">
+                  <span className="text-slate-300 truncate">
+                    {prettyStatus(j.job_type as string)} {j.error_message ? `— ${j.error_message}` : `(${j.progress_pct}%)`}
                   </span>
-                  <span className="font-mono-tc text-slate-300">{prettyStatus(j.job_type as string)}</span>
-                  <span className="text-slate-400 truncate">{(j.clip_title as string) || (j.episode_code as string) || ''}</span>
-                  {Boolean(j.error_message) && <span className="text-rose-400 truncate max-w-md">— {String(j.error_message)}</span>}
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono-tc text-sky-300">{j.progress_pct as number}% · {String(j.progress_stage || '')}</span>
                   {j.status === 'failed' && (
                     <button
                       onClick={async () => {
@@ -296,87 +266,71 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
                     </button>
                   )}
                 </div>
-              </div>
-            ))}
+              ))}
           </div>
         )}
       </div>
 
-      {/* Generate Clips Form */}
-      {genOpen && (
-        <form onSubmit={launchClipFactory} className="hud-card p-4 border-t-2 border-t-violet-400 grid grid-cols-1 md:grid-cols-5 gap-3 text-xs">
-          <select value={genForm.episode_id} onChange={(e) => setGenForm({ ...genForm, episode_id: e.target.value })} className="md:col-span-2 px-3 py-2 rounded bg-[#070A12] border border-slate-700">
-            {episodes.map((ep) => (
-              <option key={ep.id as string} value={ep.id as string}>{ep.code as string} — {ep.title as string}</option>
-            ))}
-          </select>
-          <select value={genForm.framing_mode} onChange={(e) => setGenForm({ ...genForm, framing_mode: e.target.value })} className="px-3 py-2 rounded bg-[#070A12] border border-slate-700">
-            <option value="active_speaker">Active Speaker (1-Person Track)</option>
-            <option value="split_2up">2-Presenter Split (TGIQ / Court)</option>
-            <option value="panel_safe">7-Person Panel Safe (CMIIW)</option>
-          </select>
-          <input
-            type="number"
-            min={1}
-            max={15}
-            value={genForm.target_count}
-            onChange={(e) => setGenForm({ ...genForm, target_count: Number(e.target.value) })}
-            className="px-3 py-2 rounded bg-[#070A12] border border-slate-700"
-            placeholder="# Clips"
-          />
-          <button type="submit" className="px-4 py-2 rounded bg-violet-400 hover:bg-violet-300 text-[#070A12] font-display font-bold uppercase cursor-pointer">
-            Launch Pipeline
-          </button>
-        </form>
-      )}
-
-      {/* Filter & Batch Control Bar */}
-      <div className="hud-card p-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+      {/* Filters with Custom Dark Dropdowns */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <select value={episodeFilter} onChange={(e) => setEpisodeFilter(e.target.value)} className="px-2.5 py-1.5 rounded bg-[#070A12] border border-slate-700">
-            <option value="">All Episodes</option>
-            {episodes.map((ep) => (
-              <option key={ep.id as string} value={ep.id as string}>{ep.code as string}</option>
-            ))}
-          </select>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-2.5 py-1.5 rounded bg-[#070A12] border border-slate-700">
-            <option value="">All Statuses</option>
-            {['generating', 'suggested', 'awaiting_editing', 'editing', 'awaiting_review', 'revisions_required', 'approved', 'scheduled', 'published', 'rejected', 'failed'].map((s) => (
-              <option key={s} value={s}>{prettyStatus(s)}</option>
-            ))}
-          </select>
-          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="px-2.5 py-1.5 rounded bg-[#070A12] border border-slate-700">
-            <option value="score">Sort: Est. Quality Score</option>
-            <option value="newest">Sort: Newest</option>
-            <option value="duration">Sort: Duration</option>
-          </select>
+          <Select
+            value={episodeFilter}
+            onChange={setEpisodeFilter}
+            className="w-44"
+            options={[{ value: '', label: 'All Episodes' }, ...episodes.map((ep) => ({ value: ep.id as string, label: ep.code as string }))]}
+          />
+          <Select
+            value={statusFilter}
+            onChange={setStatusFilter}
+            className="w-40"
+            options={[
+              { value: '', label: 'All Statuses' },
+              ...['generating', 'suggested', 'awaiting_review', 'approved', 'scheduled', 'published', 'rejected'].map((s) => ({
+                value: s,
+                label: prettyStatus(s),
+              })),
+            ]}
+          />
+          <Select
+            value={sortBy}
+            onChange={setSortBy}
+            className="w-40"
+            options={[
+              { value: 'score', label: 'Highest Score' },
+              { value: 'newest', label: 'Newest' },
+              { value: 'duration', label: 'Longest' },
+            ]}
+          />
         </div>
 
         <div className="flex items-center gap-2">
           {isProducer && selectedIds.length > 0 && (
             <>
-              <button onClick={() => batchAction('render')} className="px-2.5 py-1.5 rounded bg-violet-500/20 text-violet-200 border border-violet-500/40 cursor-pointer">
-                Batch Render ({selectedIds.length})
+              <button onClick={() => batchAction('render')} className="px-3 py-1.5 rounded-lg bg-violet-500/20 text-violet-200 text-xs cursor-pointer">
+                Render ({selectedIds.length})
               </button>
-              <button onClick={() => batchAction('approve')} className="px-2.5 py-1.5 rounded bg-emerald-400 text-[#070A12] font-bold cursor-pointer">
-                Batch Approve ({selectedIds.length})
+              <button onClick={() => batchAction('approve')} className="px-3 py-1.5 rounded-lg bg-emerald-400 text-[#070A12] font-semibold text-xs cursor-pointer">
+                Approve ({selectedIds.length})
               </button>
             </>
           )}
-          <button onClick={() => setViewMode('grid')} className={`p-1.5 rounded cursor-pointer ${viewMode === 'grid' ? 'bg-sky-500/20 text-sky-300' : 'text-slate-400'}`}>
-            <Grid className="w-4 h-4" />
-          </button>
-          <button onClick={() => setViewMode('list')} className={`p-1.5 rounded cursor-pointer ${viewMode === 'list' ? 'bg-sky-500/20 text-sky-300' : 'text-slate-400'}`}>
-            <List className="w-4 h-4" />
-          </button>
+          <div className="flex bg-[#101726] p-1 rounded-lg border border-white/[0.08]">
+            <button onClick={() => setViewMode('grid')} className={`p-1.5 rounded-md cursor-pointer ${viewMode === 'grid' ? 'bg-sky-500/20 text-sky-300' : 'text-slate-400'}`}>
+              <Grid className="w-3.5 h-3.5" />
+            </button>
+            <button onClick={() => setViewMode('list')} className={`p-1.5 rounded-md cursor-pointer ${viewMode === 'list' ? 'bg-sky-500/20 text-sky-300' : 'text-slate-400'}`}>
+              <List className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* EA Sports FC × Valorant Inspired Clip Cards Grid */}
+      {/* Clip Cards */}
       {clips.length === 0 ? (
         <div className="hud-card p-12 text-center text-xs text-slate-400">
-          <Scissors className="w-9 h-9 mx-auto mb-2 text-slate-600" />
-          No clips in Clip Factory yet. Hand over an episode video and click <strong>Generate Clips</strong> to run the automated clipping pipeline.
+          <Scissors className="w-8 h-8 mx-auto mb-2 text-slate-600" />
+          No clips yet. Click <strong>Generate Clips</strong> to turn an episode into 9:16 shorts.
         </div>
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -384,104 +338,70 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
             const score = Number(c.quality_score || 0);
             const checked = selectedIds.includes(c.id as string);
             return (
-              <div
-                key={c.id as string}
-                className="hud-card hud-card-interactive overflow-hidden flex flex-col justify-between relative"
-                style={{ borderTopColor: c.brand_color as string, borderTopWidth: '3px' }}
-              >
-                {/* Video Preview Window */}
+              <div key={c.id as string} className="hud-card hud-card-interactive overflow-hidden flex flex-col justify-between">
                 <div className="relative aspect-[9/12] bg-[#070A12] flex items-center justify-center overflow-hidden">
                   {c.rendered_media_asset_id ? (
-                    <video
-                      controls
-                      preload="metadata"
-                      src={`/api/media/${c.rendered_media_asset_id}/stream`}
-                      className="w-full h-full object-cover"
-                    />
+                    <video controls preload="metadata" src={`/api/media/${c.rendered_media_asset_id}/stream`} className="w-full h-full object-cover" />
                   ) : (
                     <div className="text-center p-4 text-xs text-slate-500">
-                      <Play className="w-8 h-8 mx-auto mb-1 opacity-40" />
-                      {c.status === 'generating' ? 'Rendering via FFmpeg...' : 'Not rendered yet'}
+                      <Play className="w-7 h-7 mx-auto mb-1 opacity-40" />
+                      {c.status === 'generating' ? 'Rendering...' : 'Pending render'}
                     </div>
                   )}
 
-                  {/* Select Checkbox */}
                   <input
                     type="checkbox"
                     checked={checked}
-                    onChange={(e) =>
-                      setSelectedIds((prev) =>
-                        e.target.checked ? [...prev, c.id as string] : prev.filter((id) => id !== c.id)
-                      )
-                    }
-                    className="absolute top-2.5 left-2.5 w-4 h-4 accent-sky-400 cursor-pointer"
+                    onChange={(e) => setSelectedIds((prev) => (e.target.checked ? [...prev, c.id as string] : prev.filter((id) => id !== c.id)))}
+                    className="absolute top-3 left-3 w-4 h-4 accent-sky-400 cursor-pointer"
                   />
 
-                  {/* EA FC Quality Score Shield */}
-                  <div
-                    title="Internal estimated highlight quality heuristic (not a guarantee of views)"
-                    className={`absolute top-2 right-2 w-11 h-12 rating-shield bg-gradient-to-b ${scoreShieldStyle(score)} flex flex-col items-center justify-center shadow-lg`}
-                  >
-                    <span className="font-display font-extrabold text-base leading-none">{score}</span>
-                    <span className="text-[8px] font-display uppercase font-bold tracking-wider">EST</span>
+                  <div className={`absolute top-2.5 right-2.5 w-10 h-11 rating-shield bg-gradient-to-b ${scoreShieldStyle(score)} flex flex-col items-center justify-center`}>
+                    <span className="font-display font-bold text-sm leading-none">{score}</span>
+                    <span className="text-[8px] font-bold">EST</span>
                   </div>
 
-                  {/* Duration & Framing Pill */}
-                  <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between pointer-events-none">
-                    <span className="px-1.5 py-0.5 rounded bg-black/75 font-mono-tc text-[10px] text-white">
-                      {Number(c.duration_seconds || 0).toFixed(1)}s · {c.aspect_ratio as string}
+                  <div className="absolute bottom-2 left-2 right-2 flex justify-between pointer-events-none">
+                    <span className="px-2 py-0.5 rounded-md bg-black/75 font-mono-tc text-[10px] text-white">
+                      {Number(c.duration_seconds || 0).toFixed(0)}s · {c.aspect_ratio as string}
                     </span>
-                    <span className="px-1.5 py-0.5 rounded bg-black/75 font-mono-tc text-[10px] text-violet-300">
+                    <span className="px-2 py-0.5 rounded-md bg-black/75 text-[10px] text-violet-200">
                       {prettyStatus(c.framing_mode as string)}
                     </span>
                   </div>
                 </div>
 
-                {/* Card Details */}
-                <div className="p-3 space-y-2">
+                <div className="p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono-tc text-[10px] font-bold" style={{ color: c.brand_color as string }}>
-                      {c.episode_code as string}
-                    </span>
-                    <span className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold ${statusColor(c.status as string)}`}>
-                      {prettyStatus(c.status as string)}
-                    </span>
+                    <span className="font-mono-tc text-[11px]" style={{ color: c.brand_color as string }}>{c.episode_code as string}</span>
+                    <span className={`px-2 py-0.5 rounded-md border text-[10px] ${statusColor(c.status as string)}`}>{prettyStatus(c.status as string)}</span>
                   </div>
-                  <div className="font-display font-bold text-sm text-white line-clamp-2">{c.suggested_title as string}</div>
-                  <p className="text-[11px] text-slate-400 line-clamp-2">{c.rationale as string}</p>
+                  <div className="font-medium text-sm text-white line-clamp-2">{c.suggested_title as string}</div>
 
-                  <div className="flex items-center gap-1.5 pt-2 border-t border-slate-800/80">
-                    <button
-                      onClick={() => openClipEditor(c)}
-                      className="flex-1 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white flex items-center justify-center gap-1 cursor-pointer"
-                    >
-                      <Sliders className="w-3 h-3" /> Edit Clip
+                  <div className="flex items-center gap-1.5 pt-2 border-t border-white/[0.06]">
+                    <button onClick={() => openClipEditor(c)} className="flex-1 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 text-xs font-medium text-white flex items-center justify-center gap-1 cursor-pointer">
+                      <Sliders className="w-3 h-3" /> Edit
                     </button>
                     {isProducer && c.status !== 'approved' && Boolean(c.rendered_version_id) && (
                       <button
                         onClick={async () => {
                           await api(`/api/clips/${c.id}/decision`, { method: 'POST', body: { decision: 'approved' } });
                           playTone('milestone');
-                          setMsg(`Approved "${c.suggested_title}" for publishing!`);
                           load();
                         }}
-                        className="px-2.5 py-1.5 rounded bg-emerald-400 hover:bg-emerald-300 text-[#070A12] font-bold text-xs cursor-pointer"
-                        title="Approve Clip"
+                        className="p-1.5 rounded-lg bg-emerald-400 text-[#070A12] cursor-pointer"
+                        title="Approve"
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <CheckCircle2 className="w-4 h-4" />
                       </button>
                     )}
-                    {isProducer && c.status !== 'rejected' && (
+                    {isProducer && (
                       <button
-                        onClick={async () => {
-                          await api(`/api/clips/${c.id}/decision`, { method: 'POST', body: { decision: 'rejected' } });
-                          playTone('tick');
-                          load();
-                        }}
-                        className="px-2 py-1.5 rounded bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs cursor-pointer"
-                        title="Reject Clip"
+                        onClick={() => deleteClip(c.id as string, c.suggested_title as string)}
+                        className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 cursor-pointer"
+                        title="Delete clip"
                       >
-                        <XCircle className="w-3.5 h-3.5" />
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     )}
                   </div>
@@ -494,29 +414,28 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
         <div className="hud-card overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
-              <tr className="border-b border-slate-800 text-[10px] uppercase text-slate-400">
-                <th className="p-3 text-left">Clip</th>
-                <th className="p-3 text-left">Episode</th>
-                <th className="p-3 text-left">Score</th>
-                <th className="p-3 text-left">Timing / Framing</th>
-                <th className="p-3 text-left">Status</th>
-                <th className="p-3 text-right">Actions</th>
+              <tr className="border-b border-white/[0.07] text-slate-400">
+                <th className="p-3.5 text-left font-medium">Clip</th>
+                <th className="p-3.5 text-left font-medium">Episode</th>
+                <th className="p-3.5 text-left font-medium">Score</th>
+                <th className="p-3.5 text-left font-medium">Status</th>
+                <th className="p-3.5 text-right font-medium">Actions</th>
               </tr>
             </thead>
             <tbody>
               {clips.map((c) => (
-                <tr key={c.id as string} className="border-b border-slate-800/60">
-                  <td className="p-3 font-semibold text-white">{c.suggested_title as string}</td>
-                  <td className="p-3 font-mono-tc" style={{ color: c.brand_color as string }}>{c.episode_code as string}</td>
-                  <td className="p-3 font-display font-bold text-amber-300">{c.quality_score as number}/99</td>
-                  <td className="p-3 font-mono-tc text-slate-400">{Number(c.duration_seconds).toFixed(1)}s · {c.aspect_ratio as string} · {c.framing_mode as string}</td>
-                  <td className="p-3">
-                    <span className={`px-2 py-0.5 rounded border text-[10px] ${statusColor(c.status as string)}`}>{prettyStatus(c.status as string)}</span>
-                  </td>
-                  <td className="p-3 text-right">
-                    <button onClick={() => openClipEditor(c)} className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer">
-                      Clip Editor
-                    </button>
+                <tr key={c.id as string} className="border-b border-white/[0.05]">
+                  <td className="p-3.5 font-medium text-white">{c.suggested_title as string}</td>
+                  <td className="p-3.5 font-mono-tc" style={{ color: c.brand_color as string }}>{c.episode_code as string}</td>
+                  <td className="p-3.5 font-display font-bold text-amber-300">{c.quality_score as number}/99</td>
+                  <td className="p-3.5"><span className={`px-2 py-0.5 rounded-md border text-[10px] ${statusColor(c.status as string)}`}>{prettyStatus(c.status as string)}</span></td>
+                  <td className="p-3.5 text-right space-x-1.5">
+                    <button onClick={() => openClipEditor(c)} className="px-2.5 py-1 rounded-lg bg-white/[0.06] text-xs cursor-pointer">Edit</button>
+                    {isProducer && (
+                      <button onClick={() => deleteClip(c.id as string, c.suggested_title as string)} className="p-1 rounded text-slate-400 hover:text-rose-400 cursor-pointer">
+                        <Trash2 className="w-3.5 h-3.5 inline" />
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -525,126 +444,146 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
         </div>
       )}
 
-      {/* DEDICATED CLIP EDITOR MODAL */}
+      {/* Generate Clips Modal */}
+      {genOpen && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <form onSubmit={launchClipFactory} className="w-full max-w-md rounded-2xl bg-[#0F172A] border border-white/12 p-6 space-y-4 dropdown-pop text-xs">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold text-white">Generate Clips</h2>
+              <button type="button" onClick={() => setGenOpen(false)} className="p-1 text-slate-400 hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-slate-400 mb-1">Episode</label>
+                <Select
+                  value={genForm.episode_id}
+                  onChange={(v) => setGenForm({ ...genForm, episode_id: v })}
+                  className="w-full"
+                  options={episodes.map((ep) => ({ value: ep.id as string, label: `${ep.code} — ${ep.title}` }))}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-400 mb-1">Framing Style</label>
+                  <Select
+                    value={genForm.framing_mode}
+                    onChange={(v) => setGenForm({ ...genForm, framing_mode: v })}
+                    className="w-full"
+                    options={[
+                      { value: 'active_speaker', label: 'Active Speaker' },
+                      { value: 'split_2up', label: '2-Presenter Split' },
+                      { value: 'panel_safe', label: '7-Person Panel Safe' },
+                    ]}
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-400 mb-1">Number of Clips</label>
+                  <input type="number" min={1} max={15} value={genForm.target_count} onChange={(e) => setGenForm({ ...genForm, target_count: Number(e.target.value) })} className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10" />
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setGenOpen(false)} className="px-4 py-2 rounded-lg bg-white/[0.06] cursor-pointer">Cancel</button>
+              <button type="submit" className="px-4 py-2 rounded-lg bg-violet-400 text-[#070A12] font-semibold cursor-pointer">Start</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Clip Editor Modal */}
       {editorClip && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="hud-card w-full max-w-4xl max-h-[90vh] overflow-y-auto p-5 border-t-2 border-t-violet-400">
-            <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-800">
-              <div>
-                <div className="text-[10px] font-display uppercase tracking-widest text-violet-400">Clip Factory Editor</div>
-                <h3 className="font-display text-lg font-bold text-white">{editTitle}</h3>
-              </div>
-              <button onClick={() => setEditorClip(null)} className="p-1.5 rounded bg-slate-800 text-slate-300 cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
+          <div className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[#0F172A] border border-white/12 p-6 dropdown-pop">
+            <div className="flex items-center justify-between pb-3 mb-4 border-b border-white/[0.07]">
+              <h3 className="font-display text-lg font-bold text-white">{editTitle}</h3>
+              <button onClick={() => setEditorClip(null)} className="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-              {/* Preview with Safe-Zone Overlay */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
               <div className="md:col-span-5 flex flex-col items-center">
-                <div className="relative w-full max-w-[270px] aspect-[9/16] rounded-xl overflow-hidden bg-black border border-slate-700">
+                <div className="relative w-full max-w-[260px] aspect-[9/16] rounded-xl overflow-hidden bg-black border border-white/10">
                   {editorClip.rendered_media_asset_id ? (
                     <video controls src={`/api/media/${editorClip.rendered_media_asset_id}/stream`} className="w-full h-full object-cover" />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-xs text-slate-500 p-4 text-center">
-                      Click "Save & Re-Render" to generate updated {editAspect} MP4 preview
-                    </div>
+                    <div className="w-full h-full flex items-center justify-center text-xs text-slate-500 p-4 text-center">Save & Re-Render to preview</div>
                   )}
-                  <div className="pointer-events-none absolute inset-x-3 top-[12%] bottom-[22%] border border-dashed border-sky-400/35 rounded" title="Platform Safe Zone" />
-                </div>
-                <div className="text-[10px] font-mono-tc text-slate-400 mt-2">
-                  Dashed frame = TikTok / Reels / Shorts Safe Zone
+                  <div className="pointer-events-none absolute inset-x-3 top-[12%] bottom-[22%] border border-dashed border-sky-400/35 rounded" />
                 </div>
               </div>
 
-              {/* Controls */}
               <div className="md:col-span-7 space-y-3 text-xs">
-                <label className="block">
-                  <span className="text-[10px] uppercase text-slate-400">Clip Title</span>
-                  <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} className="mt-1 w-full px-3 py-2 rounded bg-[#070A12] border border-slate-700" />
-                </label>
-                <label className="block">
-                  <span className="text-[10px] uppercase text-slate-400">Opening Hook</span>
-                  <input value={editHook} onChange={(e) => setEditHook(e.target.value)} className="mt-1 w-full px-3 py-2 rounded bg-[#070A12] border border-slate-700" />
-                </label>
-
+                <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Clip title" className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10" />
                 <div className="grid grid-cols-2 gap-3">
-                  <label>
-                    <span className="text-[10px] uppercase text-slate-400">Start (seconds)</span>
-                    <input type="number" step="0.1" min={0} value={editStart} onChange={(e) => setEditStart(Number(e.target.value))} className="mt-1 w-full px-3 py-2 rounded bg-[#070A12] border border-slate-700 font-mono-tc" />
-                  </label>
-                  <label>
-                    <span className="text-[10px] uppercase text-slate-400">End (seconds)</span>
-                    <input type="number" step="0.1" min={1} value={editEnd} onChange={(e) => setEditEnd(Number(e.target.value))} className="mt-1 w-full px-3 py-2 rounded bg-[#070A12] border border-slate-700 font-mono-tc" />
-                  </label>
+                  <div>
+                    <label className="block text-slate-400 mb-1">Start (sec)</label>
+                    <input type="number" step="0.1" min={0} value={editStart} onChange={(e) => setEditStart(Number(e.target.value))} className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10 font-mono-tc" />
+                  </div>
+                  <div>
+                    <label className="block text-slate-400 mb-1">End (sec)</label>
+                    <input type="number" step="0.1" min={1} value={editEnd} onChange={(e) => setEditEnd(Number(e.target.value))} className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10 font-mono-tc" />
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
-                  <label>
-                    <span className="text-[10px] uppercase text-slate-400">Aspect Ratio</span>
-                    <select value={editAspect} onChange={(e) => setEditAspect(e.target.value)} className="mt-1 w-full px-3 py-2 rounded bg-[#070A12] border border-slate-700">
-                      <option value="9:16">9:16 Vertical (Shorts/TikTok/Reels)</option>
-                      <option value="1:1">1:1 Square</option>
-                      <option value="16:9">16:9 Horizontal</option>
-                    </select>
-                  </label>
-                  <label>
-                    <span className="text-[10px] uppercase text-slate-400">Reframing Strategy</span>
-                    <select value={editFraming} onChange={(e) => setEditFraming(e.target.value)} className="mt-1 w-full px-3 py-2 rounded bg-[#070A12] border border-slate-700">
-                      <option value="active_speaker">Active Speaker Tracking</option>
-                      <option value="split_2up">2-Presenter Split Screen</option>
-                      <option value="panel_safe">7-Person Panel Safe Layout</option>
-                      <option value="manual_crop">Manual Crop Position</option>
-                    </select>
-                  </label>
+                  <div>
+                    <label className="block text-slate-400 mb-1">Aspect Ratio</label>
+                    <Select
+                      value={editAspect}
+                      onChange={setEditAspect}
+                      className="w-full"
+                      options={[
+                        { value: '9:16', label: '9:16 Vertical' },
+                        { value: '1:1', label: '1:1 Square' },
+                        { value: '16:9', label: '16:9 Landscape' },
+                      ]}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-400 mb-1">Framing</label>
+                    <Select
+                      value={editFraming}
+                      onChange={setEditFraming}
+                      className="w-full"
+                      options={[
+                        { value: 'active_speaker', label: 'Active Speaker' },
+                        { value: 'split_2up', label: '2-Presenter Split' },
+                        { value: 'panel_safe', label: '7-Person Panel Safe' },
+                        { value: 'manual_crop', label: 'Manual Crop' },
+                      ]}
+                    />
+                  </div>
                 </div>
 
                 {editFraming === 'manual_crop' && (
-                  <label className="block">
-                    <span className="text-[10px] uppercase text-slate-400">Manual Crop Horizontal Center: {editCropX}%</span>
+                  <div>
+                    <label className="block text-slate-400 mb-1">Horizontal Position: {editCropX}%</label>
                     <input type="range" min={15} max={85} value={editCropX} onChange={(e) => setEditCropX(Number(e.target.value))} className="w-full accent-violet-400" />
-                  </label>
+                  </div>
                 )}
 
                 <div className="grid grid-cols-2 gap-3">
-                  <label>
-                    <span className="text-[10px] uppercase text-slate-400">Caption Preset</span>
-                    <select value={editCapPreset} onChange={(e) => setEditCapPreset(e.target.value)} className="mt-1 w-full px-3 py-2 rounded bg-[#070A12] border border-slate-700">
-                      <option value="">Default Bang On Karaoke</option>
-                      {presets.captionPresets.map((p) => (
-                        <option key={p.id as string} value={p.id as string}>{p.name as string}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    <span className="text-[10px] uppercase text-slate-400">Branding / Logo Preset</span>
-                    <select value={editBrandPreset} onChange={(e) => setEditBrandPreset(e.target.value)} className="mt-1 w-full px-3 py-2 rounded bg-[#070A12] border border-slate-700">
-                      <option value="">Default Bang On Logo</option>
-                      {presets.brandingPresets.map((p) => (
-                        <option key={p.id as string} value={p.id as string}>{p.name as string}</option>
-                      ))}
-                    </select>
-                  </label>
+                  <Select
+                    value={editCapPreset}
+                    onChange={setEditCapPreset}
+                    className="w-full"
+                    options={[{ value: '', label: 'Default Captions' }, ...presets.captionPresets.map((p) => ({ value: p.id as string, label: p.name as string }))]}
+                  />
+                  <Select
+                    value={editBrandPreset}
+                    onChange={setEditBrandPreset}
+                    className="w-full"
+                    options={[{ value: '', label: 'Default Logo' }, ...presets.brandingPresets.map((p) => ({ value: p.id as string, label: p.name as string }))]}
+                  />
                 </div>
 
-                <label className="block">
-                  <span className="text-[10px] uppercase text-slate-400">Custom / Corrected Captions (one line per cue)</span>
-                  <textarea
-                    rows={4}
-                    value={editCaptionText}
-                    onChange={(e) => setEditCaptionText(e.target.value)}
-                    placeholder="Leave blank to use automatic transcript captions, or type custom caption lines here..."
-                    className="mt-1 w-full px-3 py-2 rounded bg-[#070A12] border border-slate-700 font-mono-tc"
-                  />
-                </label>
+                <div>
+                  <label className="block text-slate-400 mb-1">Captions (one line per cue)</label>
+                  <textarea rows={4} value={editCaptionText} onChange={(e) => setEditCaptionText(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-[#0B111E] border border-white/10 font-mono-tc" />
+                </div>
 
                 <div className="flex justify-end gap-2 pt-2">
-                  <button onClick={() => saveClipEdits(false)} className="px-3.5 py-2 rounded bg-slate-800 hover:bg-slate-700 font-semibold cursor-pointer">
-                    Save Only
-                  </button>
-                  <button onClick={() => saveClipEdits(true)} className="px-4 py-2 rounded bg-violet-400 hover:bg-violet-300 text-[#070A12] font-display font-bold uppercase cursor-pointer">
-                    Save & Re-Render Version
-                  </button>
+                  <button onClick={() => saveClipEdits(false)} className="px-4 py-2 rounded-lg bg-white/[0.06] cursor-pointer">Save</button>
+                  <button onClick={() => saveClipEdits(true)} className="px-4 py-2 rounded-lg bg-violet-400 text-[#070A12] font-semibold cursor-pointer">Save & Re-Render</button>
                 </div>
               </div>
             </div>

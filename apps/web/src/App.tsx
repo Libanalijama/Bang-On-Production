@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AppShell } from './components/AppShell';
 import { LoginScreen } from './components/LoginScreen';
+import { OnboardingTour } from './components/OnboardingTour';
 import { api } from './lib/api';
 import { playTone, setSoundEnabled } from './lib/sound';
 import type { AuthUser, RouteState } from './lib/types';
@@ -24,6 +25,7 @@ export function App() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [animationsEnabled, setAnimationsEnabled] = useState(true);
   const [soundEnabled, setSoundEnabledState] = useState(false);
+  const [showTour, setShowTour] = useState(false);
   const [milestoneBanner, setMilestoneBanner] = useState<{ title: string; description: string; tier: string } | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
@@ -37,21 +39,25 @@ export function App() {
     }
   }
 
+  function hydrateUserPrefs(u: AuthUser) {
+    setUser(u);
+    const anim = u.notification_prefs?.animationsEnabled !== false;
+    const snd = Boolean(u.notification_prefs?.soundEnabled);
+    setAnimationsEnabled(anim);
+    setSoundEnabledState(snd);
+    setSoundEnabled(snd);
+    if (!u.notification_prefs?.onboardingCompleted) {
+      setShowTour(true);
+    }
+  }
+
   useEffect(() => {
     api<{ user: AuthUser }>('/api/auth/me')
-      .then((res) => {
-        setUser(res.user);
-        const anim = res.user.notification_prefs?.animationsEnabled !== false;
-        const snd = Boolean(res.user.notification_prefs?.soundEnabled);
-        setAnimationsEnabled(anim);
-        setSoundEnabledState(snd);
-        setSoundEnabled(snd);
-      })
+      .then((res) => hydrateUserPrefs(res.user))
       .catch(() => setUser(null))
       .finally(() => setCheckingAuth(false));
   }, []);
 
-  // Connect Real-Time SSE Feed for Live Activity, Worker Jobs & Milestone Unlocks
   useEffect(() => {
     if (!user) return;
     refreshNotifications();
@@ -70,9 +76,7 @@ export function App() {
       bump();
       refreshNotifications();
     });
-    es.addEventListener('notification', () => {
-      refreshNotifications();
-    });
+    es.addEventListener('notification', () => refreshNotifications());
     es.addEventListener('milestone_unlocked', (e) => {
       try {
         const parsed = JSON.parse((e as MessageEvent).data) as { payload: { title: string; description: string; tier: string } };
@@ -80,7 +84,7 @@ export function App() {
         playTone('milestone');
         bump();
       } catch {
-        // ignore malformed event
+        // ignore
       }
     });
 
@@ -101,94 +105,85 @@ export function App() {
     await api('/api/auth/preferences', { method: 'PATCH', body: { soundEnabled: next } }).catch(() => {});
   }
 
+  async function handleCompleteTour() {
+    setShowTour(false);
+    await api('/api/auth/preferences', { method: 'PATCH', body: { onboardingCompleted: true } }).catch(() => {});
+  }
+
   async function handleLogout() {
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
     setUser(null);
+    setShowTour(false);
     setRoute({ page: 'dashboard' });
   }
 
   if (checkingAuth) {
-    return (
-      <div className="min-h-screen bg-[#070A12] flex items-center justify-center text-xs font-display uppercase tracking-widest text-sky-400">
-        Initialising Bang On Studio...
-      </div>
-    );
+    return <div className="min-h-screen bg-[#080C15] flex items-center justify-center text-xs text-slate-400">Loading Bang On Studio...</div>;
   }
 
   if (!user) {
-    return (
-      <LoginScreen
-        onLoggedIn={(u) => {
-          setUser(u);
-          const anim = u.notification_prefs?.animationsEnabled !== false;
-          const snd = Boolean(u.notification_prefs?.soundEnabled);
-          setAnimationsEnabled(anim);
-          setSoundEnabledState(snd);
-          setSoundEnabled(snd);
-        }}
-      />
-    );
+    return <LoginScreen onLoggedIn={hydrateUserPrefs} />;
   }
 
   return (
-    <AppShell
-      user={user}
-      route={route}
-      onNavigate={(next) => {
-        playTone('tick');
-        setRoute(next);
-      }}
-      onLogout={handleLogout}
-      unreadCount={unreadCount}
-      notifications={notifications}
-      onMarkAllRead={async () => {
-        await api('/api/notifications/read-all', { method: 'POST' });
-        refreshNotifications();
-      }}
-      animationsEnabled={animationsEnabled}
-      soundEnabled={soundEnabled}
-      onToggleAnimations={handleToggleAnimations}
-      onToggleSound={handleToggleSound}
-      milestoneBanner={milestoneBanner}
-      onDismissMilestone={() => setMilestoneBanner(null)}
-    >
-      {route.page === 'dashboard' && <DashboardPage onNavigate={setRoute} refreshTick={refreshTick} />}
-      {route.page === 'shows' && <ShowsPage user={user} onNavigate={setRoute} />}
-      {route.page === 'episodes' && !route.episodeId && <EpisodesPage user={user} onNavigate={setRoute} />}
-      {route.page === 'episodes' && route.episodeId && (
-        <EpisodeWorkspacePage
-          user={user}
-          episodeId={route.episodeId}
-          initialTab={route.episodeTab}
-          onNavigate={setRoute}
-        />
-      )}
-      {route.page === 'tasks' && <MyTasksPage user={user} onNavigate={setRoute} />}
-      {route.page === 'media' && <MediaLibraryPage user={user} onNavigate={setRoute} />}
-      {route.page === 'editing' && <EditingPage onNavigate={setRoute} />}
-      {route.page === 'reviews' && (
-        <ReviewsPage
-          user={user}
-          initialDeliverableId={route.deliverableId}
-          initialVersionId={route.versionId}
-          onNavigate={setRoute}
-        />
-      )}
-      {route.page === 'short-form' && (
-        <ShortFormStudioPage user={user} initialClipId={route.clipId} refreshTick={refreshTick} />
-      )}
-      {route.page === 'publishing' && <PublishingPage user={user} />}
-      {route.page === 'analytics' && <AnalyticsPage user={user} />}
-      {route.page === 'team' && <TeamPage user={user} />}
-      {route.page === 'settings' && (
-        <SettingsPage
-          user={user}
-          animationsEnabled={animationsEnabled}
-          soundEnabled={soundEnabled}
-          onToggleAnimations={handleToggleAnimations}
-          onToggleSound={handleToggleSound}
-        />
-      )}
-    </AppShell>
+    <>
+      <AppShell
+        user={user}
+        route={route}
+        onNavigate={(next) => {
+          playTone('tick');
+          setRoute(next);
+        }}
+        onLogout={handleLogout}
+        unreadCount={unreadCount}
+        notifications={notifications}
+        onMarkAllRead={async () => {
+          await api('/api/notifications/read-all', { method: 'POST' });
+          refreshNotifications();
+        }}
+        animationsEnabled={animationsEnabled}
+        soundEnabled={soundEnabled}
+        onToggleAnimations={handleToggleAnimations}
+        onToggleSound={handleToggleSound}
+        onStartTour={() => setShowTour(true)}
+        milestoneBanner={milestoneBanner}
+        onDismissMilestone={() => setMilestoneBanner(null)}
+      >
+        {route.page === 'dashboard' && <DashboardPage onNavigate={setRoute} refreshTick={refreshTick} />}
+        {route.page === 'shows' && <ShowsPage user={user} onNavigate={setRoute} />}
+        {route.page === 'episodes' && !route.episodeId && <EpisodesPage user={user} onNavigate={setRoute} />}
+        {route.page === 'episodes' && route.episodeId && (
+          <EpisodeWorkspacePage user={user} episodeId={route.episodeId} initialTab={route.episodeTab} onNavigate={setRoute} />
+        )}
+        {route.page === 'tasks' && <MyTasksPage user={user} onNavigate={setRoute} />}
+        {route.page === 'media' && <MediaLibraryPage user={user} onNavigate={setRoute} />}
+        {route.page === 'editing' && <EditingPage onNavigate={setRoute} />}
+        {route.page === 'reviews' && (
+          <ReviewsPage
+            user={user}
+            initialDeliverableId={route.deliverableId}
+            initialVersionId={route.versionId}
+            onNavigate={setRoute}
+          />
+        )}
+        {route.page === 'short-form' && (
+          <ShortFormStudioPage user={user} initialClipId={route.clipId} refreshTick={refreshTick} />
+        )}
+        {route.page === 'publishing' && <PublishingPage user={user} />}
+        {route.page === 'analytics' && <AnalyticsPage user={user} />}
+        {route.page === 'team' && <TeamPage user={user} />}
+        {route.page === 'settings' && (
+          <SettingsPage
+            user={user}
+            animationsEnabled={animationsEnabled}
+            soundEnabled={soundEnabled}
+            onToggleAnimations={handleToggleAnimations}
+            onToggleSound={handleToggleSound}
+          />
+        )}
+      </AppShell>
+
+      {showTour && <OnboardingTour onComplete={handleCompleteTour} onNavigate={setRoute} />}
+    </>
   );
 }

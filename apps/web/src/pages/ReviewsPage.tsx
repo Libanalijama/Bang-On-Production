@@ -19,8 +19,12 @@ import {
   Send,
   Share2,
   Square,
+  Trash2,
+  Undo2,
+  X,
   XCircle,
 } from 'lucide-react';
+import { Select } from '../components/Select';
 import { api, formatShortTime, formatTimecode, prettyStatus, statusColor } from '../lib/api';
 import { playTone, setVideoPlayingState } from '../lib/sound';
 import { hasRole, type AuthUser, type RouteState } from '../lib/types';
@@ -33,6 +37,7 @@ interface Shape {
 
 interface ReviewComment {
   id: string;
+  author_id: string | null;
   comment_type: 'timestamp' | 'range' | 'general';
   timestamp_seconds: number | null;
   end_timestamp_seconds: number | null;
@@ -76,18 +81,18 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [playbackRate, setPlaybackRate] = useState(1);
+  const [playbackRate, setPlaybackRate] = useState('1');
   const [rangeStart, setRangeStart] = useState<number | null>(null);
   const [rangeEnd, setRangeEnd] = useState<number | null>(null);
 
-  // Canvas Drawing Annotations (normalized 0..1 coords)
+  // Canvas Drawing Annotations
   const [drawMode, setDrawMode] = useState(false);
   const [drawTool, setDrawTool] = useState<'pen' | 'arrow' | 'rect' | 'ellipse'>('pen');
   const [drawColor, setDrawColor] = useState('#F43F5E');
   const [draftShapes, setDraftShapes] = useState<Shape[]>([]);
   const drawingRef = useRef<Shape | null>(null);
 
-  // Comment Composer
+  // Comment Composer — ALWAYS defaults to 'timestamp'
   const [commentType, setCommentType] = useState<'timestamp' | 'range' | 'general'>('timestamp');
   const [commentBody, setCommentBody] = useState('');
   const [category, setCategory] = useState('pacing');
@@ -103,10 +108,9 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
 
   async function loadDeliverables() {
     const res = await api<{ deliverables: Array<Record<string, unknown>> }>('/api/reviews');
-    const withVersions = res.deliverables;
-    setDeliverables(withVersions);
+    setDeliverables(res.deliverables);
     if (!selectedDelId) {
-      const preferred = withVersions.find((d) => ((d.versions as unknown[]) || []).length > 0) || withVersions[0];
+      const preferred = res.deliverables.find((d) => ((d.versions as unknown[]) || []).length > 0) || res.deliverables[0];
       if (preferred) setSelectedDelId(preferred.id as string);
     }
   }
@@ -156,7 +160,18 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
   const compareVersion = versions.find((v) => v.id === compareVersionId);
   const fps = Number(activeVersion?.fps || 25);
 
-  // Sync Canvas Rendering (draft + active frame annotations within +/- 0.5s)
+  const orderedRange =
+    rangeStart != null && rangeEnd != null
+      ? [Math.min(rangeStart, rangeEnd), Math.max(rangeStart, rangeEnd)]
+      : null;
+
+  function clearInOut() {
+    setRangeStart(null);
+    setRangeEnd(null);
+    setCommentType('timestamp');
+  }
+
+  // Sync Canvas Rendering
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -218,6 +233,8 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
     const v = videoRef.current;
     if (!v) return;
     if (v.paused) {
+      // Moving forward in the video resets composer mode to default Timestamp
+      setCommentType('timestamp');
       v.play().catch(() => {});
       compareVideoRef.current?.play().catch(() => {});
     } else {
@@ -231,6 +248,8 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
     if (videoRef.current) videoRef.current.currentTime = clamped;
     if (compareVideoRef.current) compareVideoRef.current.currentTime = clamped;
     setCurrentTime(clamped);
+    // Reset to timestamp mode whenever user moves to a new point in the timeline
+    if (!commentBody.trim()) setCommentType('timestamp');
   }
 
   function stepFrame(delta: number) {
@@ -251,11 +270,10 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
     }
   }
 
-  // Frame.io Keyboard Shortcuts (Space/K, J/L, Left/Right, ,/., I/O, [/], C, D, F)
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (e.code === 'Space' || e.key === 'k' || e.key === 'K') {
         e.preventDefault();
         togglePlay();
@@ -293,7 +311,6 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  // Canvas pointer handlers
   function getNormPoint(e: React.MouseEvent<HTMLCanvasElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
     return {
@@ -332,12 +349,27 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
     if (!selectedVersionId || !commentBody.trim()) return;
     setErr('');
     try {
+      const startSec =
+        commentType === 'general'
+          ? null
+          : commentType === 'range' && orderedRange
+            ? orderedRange[0]
+            : commentType === 'range' && rangeStart != null
+              ? rangeStart
+              : currentTime;
+      const endSec =
+        commentType === 'range'
+          ? orderedRange
+            ? orderedRange[1]
+            : (rangeEnd ?? currentTime + 5)
+          : null;
+
       await api(`/api/versions/${selectedVersionId}/comments`, {
         method: 'POST',
         body: {
           comment_type: commentType,
-          timestamp_seconds: commentType === 'general' ? null : (commentType === 'range' && rangeStart != null ? rangeStart : currentTime),
-          end_timestamp_seconds: commentType === 'range' ? (rangeEnd ?? currentTime + 5) : null,
+          timestamp_seconds: startSec,
+          end_timestamp_seconds: endSec,
           body: commentBody.trim(),
           category,
           priority,
@@ -347,11 +379,21 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
       setCommentBody('');
       setDraftShapes([]);
       setDrawMode(false);
+      // Always reset back to default Timestamp after posting (never carry over Range/General!)
+      setCommentType('timestamp');
+      setRangeStart(null);
+      setRangeEnd(null);
       playTone('tick');
       await loadComments(selectedVersionId);
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : 'Failed to post comment');
     }
+  }
+
+  async function deleteComment(id: string) {
+    await api(`/api/comments/${id}`, { method: 'DELETE' });
+    playTone('tick');
+    await loadComments(selectedVersionId);
   }
 
   async function decideVersion(decision: 'approved' | 'changes_requested') {
@@ -363,7 +405,7 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
         body: { decision, notes },
       });
       playTone(decision === 'approved' ? 'milestone' : 'tick');
-      setMsg(decision === 'approved' ? 'Version approved for publication!' : 'Revisions requested & editor notified.');
+      setMsg(decision === 'approved' ? 'Version approved.' : 'Revisions requested.');
       await loadDeliverables();
       await loadVersions(selectedDelId);
     } catch (ex) {
@@ -371,11 +413,20 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
     }
   }
 
+  async function undoApproval() {
+    if (!selectedVersionId) return;
+    await api(`/api/versions/${selectedVersionId}/revoke-approval`, { method: 'POST' });
+    playTone('tick');
+    setMsg('Approval undone — version returned to review.');
+    await loadDeliverables();
+    await loadVersions(selectedDelId);
+  }
+
   async function createManualClipFromRange() {
     if (!activeDel || !activeVersion) return;
-    const t0 = rangeStart ?? Math.max(0, currentTime - 5);
-    const t1 = rangeEnd ?? Math.min(duration || currentTime + 20, t0 + 25);
-    const title = window.prompt('Short-Form Clip Title:', `${activeDel.episode_code} Clip @ ${formatShortTime(t0)}`);
+    const t0 = orderedRange ? orderedRange[0] : (rangeStart ?? Math.max(0, currentTime - 5));
+    const t1 = orderedRange ? orderedRange[1] : (rangeEnd ?? Math.min(duration || currentTime + 20, t0 + 25));
+    const title = window.prompt('Clip title:', `${activeDel.episode_code} Clip @ ${formatShortTime(t0)}`);
     if (!title) return;
     try {
       const res = await api<{ clipId: string }>(`/api/episodes/${activeDel.episode_id}/clips/manual`, {
@@ -390,9 +441,10 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
           queue_render: true,
         },
       });
+      clearInOut();
       playTone('success');
-      setMsg(`Clip created & queued in Clip Factory!`);
-      if (window.confirm('Clip created! Open it in Short-Form Studio now?')) {
+      setMsg('Clip queued in Clip Factory.');
+      if (window.confirm('Clip created! Open it in Clip Factory now?')) {
         onNavigate({ page: 'short-form', clipId: res.clipId });
       }
     } catch (ex) {
@@ -402,14 +454,14 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
 
   async function generateShareLink() {
     if (!selectedVersionId) return;
-    const res = await api<{ shareToken: string; expiresAt: string }>(`/api/versions/${selectedVersionId}/share-link`, {
+    const res = await api<{ shareToken: string }>(`/api/versions/${selectedVersionId}/share-link`, {
       method: 'POST',
       body: { expires_in_hours: 72, allow_comments: true, allow_download: false },
     });
     const full = `${window.location.origin}/?shareToken=${res.shareToken}`;
     setShareUrl(full);
     navigator.clipboard?.writeText(full).catch(() => {});
-    setMsg(`Created 72h expiring review link (copied to clipboard)`);
+    setMsg('72h share link copied');
   }
 
   async function downloadPremiereMarkers() {
@@ -428,41 +480,40 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
     return true;
   });
 
-  return (
-    <div className="h-[calc(100vh-5.2rem)] flex flex-col gap-2.5">
-      {/* Top Frame.io-Style Review Bar */}
-      <div className="hud-card px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2 flex-wrap">
-          <select
-            value={selectedDelId}
-            onChange={(e) => setSelectedDelId(e.target.value)}
-            className="px-2.5 py-1.5 rounded bg-[#070A12] border border-slate-700 text-xs font-semibold text-white max-w-[280px]"
-          >
-            {deliverables.map((d) => (
-              <option key={d.id as string} value={d.id as string}>
-                {d.episode_code as string} · {d.title as string} ({((d.versions as unknown[]) || []).length}v)
-              </option>
-            ))}
-          </select>
+  const hasRange = rangeStart != null || rangeEnd != null;
 
-          <select
+  return (
+    <div className="h-[calc(100vh-5.5rem)] flex flex-col gap-3">
+      {/* Clean Review Header */}
+      <div className="hud-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Select
+            value={selectedDelId}
+            onChange={setSelectedDelId}
+            size="sm"
+            className="w-64"
+            placeholder="Select video..."
+            options={deliverables.map((d) => ({
+              value: d.id as string,
+              label: `${d.episode_code} · ${d.title}`,
+              dotColor: d.brand_color as string,
+            }))}
+          />
+
+          <Select
             value={selectedVersionId}
-            onChange={(e) => setSelectedVersionId(e.target.value)}
-            className="px-2.5 py-1.5 rounded bg-[#070A12] border border-slate-700 text-xs font-mono-tc text-sky-300"
-          >
-            {versions.length === 0 ? (
-              <option value="">No versions uploaded</option>
-            ) : (
-              versions.map((v) => (
-                <option key={v.id as string} value={v.id as string}>
-                  V{v.version_number as number} · {v.label as string} [{prettyStatus(v.approval_status as string)}]
-                </option>
-              ))
-            )}
-          </select>
+            onChange={setSelectedVersionId}
+            size="sm"
+            className="w-48"
+            placeholder="No versions"
+            options={versions.map((v) => ({
+              value: v.id as string,
+              label: `V${v.version_number} · ${prettyStatus(v.approval_status as string)}`,
+            }))}
+          />
 
           {activeVersion && (
-            <span className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${statusColor(activeVersion.approval_status as string)}`}>
+            <span className={`px-2 py-0.5 rounded-md border text-[11px] font-medium ${statusColor(activeVersion.approval_status as string)}`}>
               {prettyStatus(activeVersion.approval_status as string)}
             </span>
           )}
@@ -470,11 +521,11 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
           {versions.length >= 2 && (
             <button
               onClick={() => setCompareMode((m) => !m)}
-              className={`px-2.5 py-1.5 rounded text-xs border flex items-center gap-1 cursor-pointer ${
-                compareMode ? 'bg-sky-500/20 border-sky-400 text-sky-200' : 'bg-slate-800/80 border-slate-700 text-slate-300'
+              className={`px-2.5 py-1.5 rounded-lg text-xs border flex items-center gap-1.5 cursor-pointer transition ${
+                compareMode ? 'bg-sky-500/20 border-sky-400/50 text-sky-200' : 'bg-white/[0.04] border-white/10 text-slate-300 hover:text-white'
               }`}
             >
-              <Columns2 className="w-3.5 h-3.5" /> Side-by-Side
+              <Columns2 className="w-3.5 h-3.5" /> Compare
             </button>
           )}
         </div>
@@ -484,37 +535,48 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
             <>
               <button
                 onClick={createManualClipFromRange}
-                className="px-2.5 py-1.5 rounded bg-violet-500/20 hover:bg-violet-500/30 border border-violet-500/40 text-violet-200 text-xs font-semibold flex items-center gap-1 cursor-pointer"
-                title="Create a short-form clip from the selected range or current timestamp"
+                className="px-2.5 py-1.5 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/30 text-violet-200 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
               >
                 <Scissors className="w-3.5 h-3.5" /> Create Clip
               </button>
               <button
                 onClick={downloadPremiereMarkers}
-                className="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer"
+                title="Export timeline markers for Adobe Premiere Pro"
               >
-                <Download className="w-3.5 h-3.5" /> Premiere Markers
+                <Download className="w-3.5 h-3.5" /> Markers
               </button>
               {isProducer && (
                 <>
                   <button
                     onClick={generateShareLink}
-                    className="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Share2 className="w-3.5 h-3.5" /> Share Link
+                    <Share2 className="w-3.5 h-3.5" /> Share
                   </button>
-                  <button
-                    onClick={() => decideVersion('changes_requested')}
-                    className="px-2.5 py-1.5 rounded bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 text-xs font-semibold flex items-center gap-1 cursor-pointer"
-                  >
-                    <XCircle className="w-3.5 h-3.5" /> Revisions
-                  </button>
-                  <button
-                    onClick={() => decideVersion('approved')}
-                    className="px-3 py-1.5 rounded bg-emerald-400 hover:bg-emerald-300 text-[#070A12] text-xs font-display font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Approve V{activeVersion.version_number as number}
-                  </button>
+                  {activeVersion.approval_status === 'approved' ? (
+                    <button
+                      onClick={undoApproval}
+                      className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-200 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Undo2 className="w-3.5 h-3.5" /> Undo Approval
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        onClick={() => decideVersion('changes_requested')}
+                        className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 text-xs font-medium flex items-center gap-1 cursor-pointer"
+                      >
+                        <XCircle className="w-3.5 h-3.5" /> Revisions
+                      </button>
+                      <button
+                        onClick={() => decideVersion('approved')}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-[#070A12] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Approve
+                      </button>
+                    </>
+                  )}
                 </>
               )}
             </>
@@ -522,30 +584,35 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
         </div>
       </div>
 
-      {msg && <div className="px-3 py-1.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-xs text-emerald-300 shrink-0">{msg} {shareUrl && <code className="ml-2 text-sky-300">{shareUrl}</code>}</div>}
-      {err && <div className="px-3 py-1.5 rounded bg-rose-500/15 border border-rose-500/40 text-xs text-rose-300 shrink-0">{err}</div>}
+      {msg && (
+        <div className="px-3.5 py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-300 shrink-0 flex items-center justify-between">
+          <span>{msg} {shareUrl && <code className="ml-2 text-sky-300">{shareUrl}</code>}</span>
+          <button onClick={() => { setMsg(''); setShareUrl(''); }} className="text-emerald-200 cursor-pointer"><X className="w-3.5 h-3.5" /></button>
+        </div>
+      )}
+      {err && <div className="px-3.5 py-2 rounded-lg bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300 shrink-0">{err}</div>}
 
-      {/* Main Split: Cinema Player + Comment Inspector */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3">
-        {/* LEFT: Cinema Video Player + Canvas Annotations + Timeline */}
-        <div className="lg:col-span-8 hud-card p-3 flex flex-col min-h-0 bg-[#070A12]">
+      {/* Cinema Split */}
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+        {/* Video Theatre */}
+        <div className="lg:col-span-8 hud-card p-3.5 flex flex-col min-h-0 bg-[#070A12]">
           {!activeVersion ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center text-xs text-slate-400 p-8">
-              <MessageSquare className="w-10 h-10 text-slate-700 mb-2" />
-              No video version uploaded for this deliverable yet.
+              <MessageSquare className="w-9 h-9 text-slate-700 mb-2" />
+              No cut uploaded for this deliverable yet.
               {activeDel && (
                 <button
                   onClick={() => onNavigate({ page: 'episodes', episodeId: activeDel.episode_id as string, episodeTab: 'versions' })}
-                  className="mt-3 px-3.5 py-2 rounded-lg bg-sky-400 text-[#070A12] font-bold text-xs cursor-pointer"
+                  className="mt-3 px-4 py-2 rounded-lg bg-sky-400 text-[#070A12] font-semibold text-xs cursor-pointer"
                 >
-                  Upload First Cut in Episode Workspace
+                  Upload First Cut
                 </button>
               )}
             </div>
           ) : (
             <>
-              <div className={`flex-1 min-h-0 grid ${compareMode ? 'grid-cols-2 gap-2' : 'grid-cols-1'} items-center`}>
-                <div className="relative w-full h-full bg-black rounded-lg overflow-hidden flex items-center justify-center">
+              <div className={`flex-1 min-h-0 grid ${compareMode ? 'grid-cols-2 gap-2.5' : 'grid-cols-1'} items-center`}>
+                <div className="relative w-full h-full bg-black rounded-xl overflow-hidden flex items-center justify-center">
                   <video
                     ref={videoRef}
                     src={`/api/media/${activeVersion.media_asset_id}/stream?preferProxy=true`}
@@ -561,7 +628,6 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                     onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || Number(activeVersion.duration_seconds || 0))}
                     className="max-w-full max-h-full object-contain"
                   />
-                  {/* Normalized Frame Annotation Canvas */}
                   <canvas
                     ref={canvasRef}
                     width={1280}
@@ -571,60 +637,54 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                     onMouseUp={handleCanvasUp}
                     className={`absolute inset-0 w-full h-full ${drawMode ? 'cursor-crosshair' : 'pointer-events-none'}`}
                   />
-                  {compareMode && (
-                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-sky-300 font-mono-tc text-[11px]">
-                      V{activeVersion.version_number as number}
-                    </span>
-                  )}
                 </div>
 
                 {compareMode && compareVersion && (
-                  <div className="relative w-full h-full bg-black rounded-lg overflow-hidden flex items-center justify-center">
+                  <div className="relative w-full h-full bg-black rounded-xl overflow-hidden flex items-center justify-center">
                     <video
                       ref={compareVideoRef}
                       muted
                       src={`/api/media/${compareVersion.media_asset_id}/stream?preferProxy=true`}
                       className="max-w-full max-h-full object-contain"
                     />
-                    <select
-                      value={compareVersionId}
-                      onChange={(e) => setCompareVersionId(e.target.value)}
-                      className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/80 border border-slate-700 text-amber-300 font-mono-tc text-[11px]"
-                    >
-                      {versions.filter((v) => v.id !== selectedVersionId).map((v) => (
-                        <option key={v.id as string} value={v.id as string}>Compare V{v.version_number as number}</option>
-                      ))}
-                    </select>
+                    <div className="absolute top-2.5 left-2.5">
+                      <Select
+                        value={compareVersionId}
+                        onChange={setCompareVersionId}
+                        size="sm"
+                        className="w-36"
+                        options={versions
+                          .filter((v) => v.id !== selectedVersionId)
+                          .map((v) => ({ value: v.id as string, label: `Compare V${v.version_number}` }))}
+                      />
+                    </div>
                   </div>
                 )}
               </div>
 
-              {/* Timeline Scrubber with Comment Pins & Range Highlight */}
-              <div className="mt-3 space-y-2 shrink-0">
+              {/* Timeline Scrubber */}
+              <div className="mt-3 space-y-2.5 shrink-0">
                 <div
-                  className="relative h-7 bg-[#0C1220] rounded-md border border-slate-800 cursor-pointer flex items-center px-1"
+                  className="relative h-7 bg-[#0E1627] rounded-lg border border-white/[0.07] cursor-pointer flex items-center px-1"
                   onClick={(e) => {
                     const rect = e.currentTarget.getBoundingClientRect();
                     const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
                     seekTo(pct * (duration || 1));
                   }}
                 >
-                  {/* Range In/Out Band */}
-                  {rangeStart != null && rangeEnd != null && duration > 0 && (
+                  {orderedRange && duration > 0 && (
                     <div
                       className="absolute top-0 bottom-0 bg-violet-500/25 border-x border-violet-400"
                       style={{
-                        left: `${(Math.min(rangeStart, rangeEnd) / duration) * 100}%`,
-                        width: `${(Math.abs(rangeEnd - rangeStart) / duration) * 100}%`,
+                        left: `${(orderedRange[0] / duration) * 100}%`,
+                        width: `${((orderedRange[1] - orderedRange[0]) / duration) * 100}%`,
                       }}
                     />
                   )}
-                  {/* Playhead Progress */}
                   <div
                     className="h-1.5 bg-sky-400 rounded-full pointer-events-none"
                     style={{ width: `${duration > 0 ? (currentTime / duration) * 100 : 0}%` }}
                   />
-                  {/* Comment Pins */}
                   {duration > 0 &&
                     comments
                       .filter((c) => c.timestamp_seconds != null)
@@ -637,85 +697,93 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                             seekTo(c.timestamp_seconds || 0);
                           }}
                           className={`absolute top-1 w-2.5 h-2.5 -ml-1 rounded-full border border-black cursor-pointer ${
-                            c.status === 'resolved'
-                              ? 'bg-emerald-400'
-                              : c.priority === 'critical'
-                                ? 'bg-rose-500'
-                                : 'bg-amber-400'
+                            c.status === 'resolved' ? 'bg-emerald-400' : c.priority === 'critical' ? 'bg-rose-500' : 'bg-amber-400'
                           }`}
                           style={{ left: `${Math.min(99, ((c.timestamp_seconds || 0) / duration) * 100)}%` }}
                         />
                       ))}
                 </div>
 
-                {/* Transport & Annotation Toolbar */}
+                {/* Transport + Clear In/Out + Drawing Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-1.5">
-                    <button onClick={togglePlay} className="p-1.5 rounded bg-sky-400 text-[#070A12] cursor-pointer" title="Play/Pause (Space)">
+                    <button onClick={togglePlay} className="p-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 text-[#070A12] cursor-pointer" title="Play/Pause (Space)">
                       {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                     </button>
-                    <button onClick={() => stepFrame(-1)} className="px-2 py-1.5 rounded bg-slate-800 hover:bg-slate-700 font-mono-tc cursor-pointer" title="Previous frame (←)">
-                      -1f
-                    </button>
-                    <button onClick={() => stepFrame(1)} className="px-2 py-1.5 rounded bg-slate-800 hover:bg-slate-700 font-mono-tc cursor-pointer" title="Next frame (→)">
-                      +1f
-                    </button>
-                    <span className="px-2.5 py-1 rounded bg-[#0C1220] border border-slate-800 font-mono-tc text-sky-300">
+                    <button onClick={() => stepFrame(-1)} className="px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 font-mono-tc cursor-pointer">-1f</button>
+                    <button onClick={() => stepFrame(1)} className="px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 font-mono-tc cursor-pointer">+1f</button>
+                    <span className="px-2.5 py-1.5 rounded-lg bg-[#0E1627] border border-white/[0.07] font-mono-tc text-sky-300">
                       {formatTimecode(currentTime, fps)} / {formatTimecode(duration, fps)}
                     </span>
-                    <select
+                    <Select
                       value={playbackRate}
-                      onChange={(e) => {
-                        const r = Number(e.target.value);
-                        setPlaybackRate(r);
+                      onChange={(val) => {
+                        setPlaybackRate(val);
+                        const r = Number(val);
                         if (videoRef.current) videoRef.current.playbackRate = r;
                         if (compareVideoRef.current) compareVideoRef.current.playbackRate = r;
                       }}
-                      className="px-2 py-1 rounded bg-slate-800 border border-slate-700 font-mono-tc text-[11px]"
-                    >
-                      {[0.5, 1, 1.25, 1.5, 2].map((r) => (
-                        <option key={r} value={r}>{r}x</option>
-                      ))}
-                    </select>
+                      size="sm"
+                      menuDirection="up"
+                      className="w-16"
+                      options={['0.5', '1', '1.25', '1.5', '2'].map((r) => ({ value: r, label: `${r}x` }))}
+                    />
                   </div>
 
-                  <div className="flex items-center gap-1">
-                    <button onClick={() => jumpComment(-1)} title="Prev Comment ([)" className="p-1.5 rounded bg-slate-800 hover:bg-slate-700 cursor-pointer">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <button onClick={() => jumpComment(-1)} title="Prev Comment ([)" className="p-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 cursor-pointer">
                       <ChevronLeft className="w-3.5 h-3.5" />
                     </button>
-                    <button onClick={() => jumpComment(1)} title="Next Comment (])" className="p-1.5 rounded bg-slate-800 hover:bg-slate-700 cursor-pointer">
+                    <button onClick={() => jumpComment(1)} title="Next Comment (])" className="p-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 cursor-pointer">
                       <ChevronRight className="w-3.5 h-3.5" />
                     </button>
-                    <button
-                      onClick={() => {
-                        setRangeStart(currentTime);
-                        setCommentType('range');
-                      }}
-                      className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 font-mono-tc text-[11px] cursor-pointer"
-                      title="Set Range In (I)"
-                    >
-                      In {rangeStart != null ? formatShortTime(rangeStart) : ''}
-                    </button>
-                    <button
-                      onClick={() => {
-                        setRangeEnd(currentTime);
-                        setCommentType('range');
-                      }}
-                      className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 font-mono-tc text-[11px] cursor-pointer"
-                      title="Set Range Out (O)"
-                    >
-                      Out {rangeEnd != null ? formatShortTime(rangeEnd) : ''}
-                    </button>
 
-                    {/* Canvas Drawing Tools */}
+                    {/* Range In / Out + Clear Button */}
+                    <div className="flex items-center gap-1 bg-[#0E1627] border border-white/[0.08] rounded-lg p-0.5">
+                      <button
+                        onClick={() => {
+                          setRangeStart(currentTime);
+                          setCommentType('range');
+                        }}
+                        className={`px-2 py-1 rounded-md font-mono-tc text-[11px] cursor-pointer ${
+                          rangeStart != null ? 'bg-violet-500/25 text-violet-200' : 'text-slate-300 hover:bg-white/[0.06]'
+                        }`}
+                        title="Set In Point (I)"
+                      >
+                        In {rangeStart != null ? formatShortTime(rangeStart) : ''}
+                      </button>
+                      <button
+                        onClick={() => {
+                          setRangeEnd(currentTime);
+                          setCommentType('range');
+                        }}
+                        className={`px-2 py-1 rounded-md font-mono-tc text-[11px] cursor-pointer ${
+                          rangeEnd != null ? 'bg-violet-500/25 text-violet-200' : 'text-slate-300 hover:bg-white/[0.06]'
+                        }`}
+                        title="Set Out Point (O)"
+                      >
+                        Out {rangeEnd != null ? formatShortTime(rangeEnd) : ''}
+                      </button>
+                      {hasRange && (
+                        <button
+                          onClick={clearInOut}
+                          className="px-1.5 py-1 rounded-md text-[11px] text-rose-300 hover:bg-rose-500/20 flex items-center gap-0.5 cursor-pointer"
+                          title="Clear In & Out points"
+                        >
+                          <X className="w-3 h-3" /> Clear
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Drawing Tools */}
                     <button
                       onClick={() => setDrawMode((d) => !d)}
-                      title="Toggle Frame Annotation (D)"
-                      className={`px-2 py-1 rounded border text-[11px] flex items-center gap-1 cursor-pointer ${
-                        drawMode ? 'bg-rose-500/20 border-rose-400 text-rose-200' : 'bg-slate-800 border-slate-700 text-slate-300'
+                      title="Draw on frame (D)"
+                      className={`px-2.5 py-1.5 rounded-lg border text-xs flex items-center gap-1 cursor-pointer ${
+                        drawMode ? 'bg-rose-500/20 border-rose-400/50 text-rose-200' : 'bg-white/[0.05] border-white/10 text-slate-300'
                       }`}
                     >
-                      <Pen className="w-3 h-3" /> Annotate
+                      <Pen className="w-3 h-3" /> Draw
                     </button>
                     {drawMode && (
                       <>
@@ -723,7 +791,7 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                           <button
                             key={t}
                             onClick={() => setDrawTool(t)}
-                            className={`p-1 rounded cursor-pointer ${drawTool === t ? 'bg-sky-400 text-[#070A12]' : 'bg-slate-800 text-slate-300'}`}
+                            className={`p-1.5 rounded-lg cursor-pointer ${drawTool === t ? 'bg-sky-400 text-[#070A12]' : 'bg-white/[0.06] text-slate-300'}`}
                             title={t}
                           >
                             {t === 'pen' && <Pen className="w-3 h-3" />}
@@ -733,12 +801,12 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                           </button>
                         ))}
                         <input type="color" value={drawColor} onChange={(e) => setDrawColor(e.target.value)} className="w-6 h-6 bg-transparent cursor-pointer" />
-                        <button onClick={() => setDraftShapes([])} title="Clear drawings" className="p-1 rounded bg-slate-800 text-slate-300 cursor-pointer">
+                        <button onClick={() => setDraftShapes([])} title="Clear drawing" className="p-1.5 rounded-lg bg-white/[0.06] text-slate-300 cursor-pointer">
                           <Eraser className="w-3 h-3" />
                         </button>
                       </>
                     )}
-                    <button onClick={() => videoRef.current?.requestFullscreen?.().catch(() => {})} title="Fullscreen (F)" className="p-1.5 rounded bg-slate-800 hover:bg-slate-700 cursor-pointer">
+                    <button onClick={() => videoRef.current?.requestFullscreen?.().catch(() => {})} title="Fullscreen (F)" className="p-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 cursor-pointer">
                       <Maximize2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -748,72 +816,83 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
           )}
         </div>
 
-        {/* RIGHT: Frame.io Timestamped Comments Panel */}
-        <div className="lg:col-span-4 hud-card p-3 flex flex-col min-h-0">
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-800 shrink-0">
-            <span className="font-display text-xs uppercase tracking-wider font-bold text-white">
-              Version Comments ({filteredComments.length})
-            </span>
-            <select
+        {/* Comments Panel */}
+        <div className="lg:col-span-4 hud-card p-3.5 flex flex-col min-h-0">
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/[0.07] shrink-0">
+            <span className="font-display text-sm font-semibold text-white">Comments ({filteredComments.length})</span>
+            <Select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-2 py-1 rounded bg-[#070A12] border border-slate-700 text-[11px]"
-            >
-              <option value="all">All</option>
-              <option value="open">Open</option>
-              <option value="addressed">Addressed</option>
-              <option value="resolved">Resolved</option>
-            </select>
+              onChange={setStatusFilter}
+              size="sm"
+              className="w-28"
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'open', label: 'Open' },
+                { value: 'addressed', label: 'Addressed' },
+                { value: 'resolved', label: 'Resolved' },
+              ]}
+            />
           </div>
 
           <input
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
-            placeholder="Filter comments..."
-            className="mt-2 px-2.5 py-1.5 rounded bg-[#070A12] border border-slate-800 text-xs shrink-0"
+            placeholder="Search comments..."
+            className="mt-2.5 px-3 py-1.5 rounded-lg bg-[#0B111E] border border-white/10 text-xs shrink-0 focus:outline-none focus:border-sky-400/60"
           />
 
-          <div className="flex-1 overflow-y-auto space-y-2.5 my-2.5 pr-1">
+          <div className="flex-1 overflow-y-auto space-y-2.5 my-3 pr-1">
             {filteredComments.map((c) => (
-              <div
-                key={c.id}
-                className="p-2.5 rounded-lg bg-[#080D18] border border-slate-800 hover:border-slate-700 text-xs space-y-1.5"
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <div className="flex items-center gap-1.5">
+              <div key={c.id} className="p-3 rounded-xl bg-[#0B111E] border border-white/[0.07] text-xs space-y-2">
+                <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     {c.timestamp_seconds != null && (
                       <button
                         onClick={() => seekTo(c.timestamp_seconds!)}
-                        className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-mono-tc text-[11px] font-bold hover:bg-sky-500/30 cursor-pointer"
+                        className="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 font-mono-tc text-[11px] font-semibold hover:bg-sky-500/30 cursor-pointer"
                       >
                         {formatShortTime(c.timestamp_seconds)}
                         {c.end_timestamp_seconds ? `–${formatShortTime(c.end_timestamp_seconds)}` : ''}
                       </button>
                     )}
-                    <span className="font-semibold text-white">{c.author_name || 'Reviewer'}</span>
-                    <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-400 uppercase">{c.category}</span>
+                    <span className="font-medium text-white">{c.author_name || 'Reviewer'}</span>
+                    <span className="px-1.5 py-0.5 rounded bg-white/[0.05] text-[10px] text-slate-400">{prettyStatus(c.category)}</span>
+                    {/* Clean minimal Drawing pill (no fluff text!) */}
+                    {c.annotations.length > 0 && (
+                      <button
+                        onClick={() => c.timestamp_seconds != null && seekTo(c.timestamp_seconds)}
+                        className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 text-[10px] inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Pen className="w-2.5 h-2.5" /> Drawing
+                      </button>
+                    )}
                   </div>
-                  <span className={`px-1.5 py-0.5 rounded border text-[9px] font-semibold ${statusColor(c.status)}`}>
-                    {c.status}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className={`px-1.5 py-0.5 rounded-md border text-[10px] ${statusColor(c.status)}`}>
+                      {prettyStatus(c.status)}
+                    </span>
+                    {(c.author_id === user.id || isProducer) && (
+                      <button
+                        onClick={() => deleteComment(c.id)}
+                        className="p-1 rounded text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                        title="Delete comment"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="text-slate-200 leading-relaxed">{c.body}</div>
-                {c.annotations.length > 0 && (
-                  <div className="text-[10px] text-rose-300 font-mono-tc">
-                    ✎ Frame annotation attached ({c.annotations[0].shapes.length} stroke(s)) — click timestamp to view
-                  </div>
-                )}
 
-                {/* Workflow Action Controls */}
-                <div className="flex items-center gap-1.5 pt-1">
+                <div className="flex items-center gap-1.5">
                   {canEdit && c.status === 'open' && (
                     <button
                       onClick={async () => {
                         await api(`/api/comments/${c.id}`, { method: 'PATCH', body: { status: 'addressed' } });
                         loadComments(selectedVersionId);
                       }}
-                      className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] cursor-pointer"
+                      className="px-2 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-[11px] cursor-pointer"
                     >
                       Mark Addressed
                     </button>
@@ -825,7 +904,7 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                         playTone('tick');
                         loadComments(selectedVersionId);
                       }}
-                      className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] flex items-center gap-0.5 cursor-pointer"
+                      className="px-2 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-[11px] inline-flex items-center gap-1 cursor-pointer"
                     >
                       <Check className="w-3 h-3" /> Resolve
                     </button>
@@ -836,75 +915,97 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                         await api(`/api/comments/${c.id}`, { method: 'PATCH', body: { status: 'reopened' } });
                         loadComments(selectedVersionId);
                       }}
-                      className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] flex items-center gap-0.5 cursor-pointer"
+                      className="px-2 py-1 rounded-md bg-white/[0.06] text-slate-300 text-[11px] inline-flex items-center gap-1 cursor-pointer"
                     >
                       <RotateCcw className="w-2.5 h-2.5" /> Reopen
                     </button>
                   )}
                 </div>
 
-                {/* Threaded Replies */}
                 {c.replies.length > 0 && (
-                  <div className="pl-3 border-l border-slate-700 space-y-1 mt-1.5">
+                  <div className="pl-3 border-l border-white/10 space-y-1">
                     {c.replies.map((r) => (
                       <div key={r.id} className="text-[11px]">
-                        <span className="font-semibold text-slate-300">{r.author_name || 'User'}: </span>
+                        <span className="font-medium text-slate-300">{r.author_name || 'User'}: </span>
                         <span className="text-slate-400">{r.body}</span>
                       </div>
                     ))}
                   </div>
                 )}
 
-                <div className="flex gap-1 pt-1">
-                  <input
-                    value={replyDrafts[c.id] || ''}
-                    onChange={(e) => setReplyDrafts({ ...replyDrafts, [c.id]: e.target.value })}
-                    onKeyDown={async (e) => {
-                      if (e.key === 'Enter' && replyDrafts[c.id]?.trim()) {
-                        await api(`/api/comments/${c.id}/replies`, { method: 'POST', body: { body: replyDrafts[c.id] } });
-                        setReplyDrafts({ ...replyDrafts, [c.id]: '' });
-                        loadComments(selectedVersionId);
-                      }
-                    }}
-                    placeholder="Reply and press Enter..."
-                    className="flex-1 px-2 py-1 rounded bg-[#070A12] border border-slate-800 text-[11px]"
-                  />
-                </div>
+                <input
+                  value={replyDrafts[c.id] || ''}
+                  onChange={(e) => setReplyDrafts({ ...replyDrafts, [c.id]: e.target.value })}
+                  onKeyDown={async (e) => {
+                    if (e.key === 'Enter' && replyDrafts[c.id]?.trim()) {
+                      await api(`/api/comments/${c.id}/replies`, { method: 'POST', body: { body: replyDrafts[c.id] } });
+                      setReplyDrafts({ ...replyDrafts, [c.id]: '' });
+                      loadComments(selectedVersionId);
+                    }
+                  }}
+                  placeholder="Write a reply..."
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#080C15] border border-white/[0.07] text-[11px] focus:outline-none focus:border-sky-400/50"
+                />
               </div>
             ))}
             {filteredComments.length === 0 && (
-              <div className="text-center py-8 text-xs text-slate-500">
-                Pause the video and press <kbd className="px-1 py-0.5 rounded bg-slate-800">C</kbd> to leave a frame-accurate comment on this version.
-              </div>
+              <div className="text-center py-8 text-xs text-slate-500">No comments on this version yet.</div>
             )}
           </div>
 
-          {/* Comment Composer */}
+          {/* Clean Composer with Custom Dark Dropdowns (auto-opening upward!) */}
           {activeVersion && (
-            <form onSubmit={submitComment} className="pt-2 border-t border-slate-800 space-y-2 shrink-0">
-              <div className="flex items-center gap-1.5 text-[11px]">
-                <select value={commentType} onChange={(e) => setCommentType(e.target.value as 'timestamp' | 'range' | 'general')} className="px-2 py-1 rounded bg-[#070A12] border border-slate-700">
-                  <option value="timestamp">@ {formatShortTime(currentTime)}</option>
-                  <option value="range">Range ({formatShortTime(rangeStart ?? currentTime)}–{formatShortTime(rangeEnd ?? currentTime + 5)})</option>
-                  <option value="general">General</option>
-                </select>
-                <select value={category} onChange={(e) => setCategory(e.target.value)} className="px-2 py-1 rounded bg-[#070A12] border border-slate-700">
-                  {['pacing', 'audio', 'graphics', 'camera', 'clip_idea', 'color', 'caption', 'general'].map((cat) => (
-                    <option key={cat} value={cat}>{prettyStatus(cat)}</option>
-                  ))}
-                </select>
-                <select value={priority} onChange={(e) => setPriority(e.target.value)} className="px-2 py-1 rounded bg-[#070A12] border border-slate-700">
-                  <option value="low">Low</option>
-                  <option value="normal">Normal</option>
-                  <option value="high">High</option>
-                  <option value="critical">Critical</option>
-                </select>
+            <form onSubmit={submitComment} className="pt-2.5 border-t border-white/[0.07] space-y-2 shrink-0">
+              <div className="grid grid-cols-3 gap-1.5">
+                <Select
+                  value={commentType}
+                  onChange={(v) => setCommentType(v as 'timestamp' | 'range' | 'general')}
+                  size="sm"
+                  menuDirection="up"
+                  options={[
+                    { value: 'timestamp', label: `@ ${formatShortTime(currentTime)}` },
+                    ...(hasRange
+                      ? [
+                          {
+                            value: 'range',
+                            label: `Range ${formatShortTime(orderedRange ? orderedRange[0] : (rangeStart ?? currentTime))}–${formatShortTime(orderedRange ? orderedRange[1] : (rangeEnd ?? currentTime))}`,
+                          },
+                        ]
+                      : []),
+                    { value: 'general', label: 'General' },
+                  ]}
+                />
+                <Select
+                  value={category}
+                  onChange={setCategory}
+                  size="sm"
+                  menuDirection="up"
+                  options={['pacing', 'audio', 'graphics', 'camera', 'clip_idea', 'color', 'caption', 'general'].map((cat) => ({
+                    value: cat,
+                    label: prettyStatus(cat),
+                  }))}
+                />
+                <Select
+                  value={priority}
+                  onChange={setPriority}
+                  size="sm"
+                  menuDirection="up"
+                  options={[
+                    { value: 'low', label: 'Low' },
+                    { value: 'normal', label: 'Normal' },
+                    { value: 'high', label: 'High' },
+                    { value: 'critical', label: 'Critical' },
+                  ]}
+                />
               </div>
+
               {draftShapes.length > 0 && (
-                <div className="text-[10px] text-rose-300 font-mono-tc">
-                  ✎ {draftShapes.length} frame drawing stroke(s) ready to attach
+                <div className="flex items-center justify-between text-[11px] text-rose-300">
+                  <span className="inline-flex items-center gap-1"><Pen className="w-3 h-3" /> Drawing ready</span>
+                  <button type="button" onClick={() => setDraftShapes([])} className="text-slate-400 hover:text-white cursor-pointer">Clear</button>
                 </div>
               )}
+
               <div className="flex gap-1.5">
                 <textarea
                   ref={commentInputRef}
@@ -912,10 +1013,10 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                   value={commentBody}
                   onChange={(e) => setCommentBody(e.target.value)}
                   onFocus={() => videoRef.current?.pause()}
-                  placeholder="Leave timestamped note (e.g. 'Shorten intro & add stat graphic')..."
-                  className="flex-1 px-2.5 py-1.5 rounded bg-[#070A12] border border-slate-700 text-xs resize-none"
+                  placeholder="Write feedback..."
+                  className="flex-1 px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10 text-xs resize-none focus:outline-none focus:border-sky-400/60"
                 />
-                <button type="submit" className="px-3 rounded bg-sky-400 hover:bg-sky-300 text-[#070A12] font-bold flex items-center justify-center cursor-pointer">
+                <button type="submit" className="px-3.5 rounded-lg bg-sky-400 hover:bg-sky-300 text-[#070A12] font-semibold flex items-center justify-center cursor-pointer">
                   <Send className="w-4 h-4" />
                 </button>
               </div>

@@ -72,6 +72,7 @@ export async function authRoutes(app: FastifyInstance) {
       .object({
         animationsEnabled: z.boolean().optional(),
         soundEnabled: z.boolean().optional(),
+        onboardingCompleted: z.boolean().optional(),
         emailDigest: z.boolean().optional(),
         events: z.record(z.boolean()).optional(),
       })

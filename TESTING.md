@@ -13,8 +13,14 @@ Every feature is verified with real database persistence (`node:sqlite` WAL + st
 | **Test 5** | **Failure Handling** — Missing file registration (`404`), orphaned/crashed worker expired-lease recovery + explicit missing source path error capture (`failed`), honest direct-API publish failure when OAuth is unconfigured (`422` → `failed`, never simulated), duplicate scheduling idempotency guard (`409`) | `apps/api/src/tests/e2e.test.ts` | ✅ Passed |
 | **Test 6** | **Permissions (RBAC)** — Backend enforcement verified across all 7 roles: Camera Crew blocked from approvals (`403`); Editor blocked from approvals, resolving notes, and publishing (`403`); Unassigned Editor blocked from private episode & media stream (`403`); External Collaborator blocked from internal episodes & settings (`403`); Reviewer blocked from admin user creation (`403`) | `apps/api/src/tests/e2e.test.ts` | ✅ Passed |
 | **Test 7** | **Gamification Integrity** — Verified real DB-derived Episode/Show/Season progress, Monthly Objectives, Publishing Streak (`1 wk`, `1 live`), and automatic server-side milestone unlocks (`VAULT_LOCKED_FIRST`, `FIRST_APPROVED_CUT`, `CLEAN_CUT_QUALITY`, `CLIP_FACTORY_LIVE`, `FIRST_BROADCAST`), plus honest `null` preservation for unavailable analytics metrics | `apps/api/src/tests/e2e.test.ts` | ✅ Passed |
+| **Test 8** | **AI SEO, Undo/Delete & Social OAuth** — Verified show-tailored AI SEO pack generation (title, 3 alt titles, description, hashtags, keywords), deleting/undoing published post cleanly reverting deliverable to `approved`, deleting comments, and saving YouTube OAuth config + generating live Google OAuth URL | `apps/api/src/tests/e2e.test.ts` | ✅ Passed |
 
 ## Executed Test Runs
+
+### Run 2 — 2026-11-25 (v0.3.0 UX Overhaul + AI SEO + Undo/Delete + Social OAuth)
+- **Typecheck (`npm run typecheck`):** Passed — 0 errors across `apps/api` and `apps/web`.
+- **Frontend Build (`npm run build:web`):** Passed — 1,618 modules built in `1.90s`.
+- **End-to-End Suite (`npm test`):** **8/8 subtests PASSED (0 failed)** in `8.56s`.
 
 ### Run 1 — 2026-11-25 (Apple M4, Node v24.21.0, Python 3.14.7, FFmpeg 9.0.1)
 - **Typecheck (`npm run typecheck`):** Passed — 0 errors across `apps/api` and `apps/web`.

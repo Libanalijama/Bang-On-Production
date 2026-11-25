@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { AlertOctagon, Bot, CheckCircle2, Film, Play, Plus } from 'lucide-react';
+import { AlertOctagon, Bot, CheckCircle2, Film, Play, Plus, Trash2 } from 'lucide-react';
+import { Select } from '../components/Select';
 import { api, prettyStatus, statusColor } from '../lib/api';
 import { playTone } from '../lib/sound';
 import { hasRole, type AuthUser, type RouteState } from '../lib/types';
@@ -175,6 +176,19 @@ export function MyTasksPage({ user, onNavigate }: { user: AuthUser; onNavigate: 
                     <CheckCircle2 className="w-3 h-3" /> Done
                   </button>
                 </>
+              )}
+              {hasRole(user, ['admin', 'producer']) && (
+                <button
+                  onClick={async () => {
+                    await api(`/api/tasks/${t.id}`, { method: 'DELETE' });
+                    playTone('tick');
+                    load();
+                  }}
+                  className="p-1.5 rounded text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                  title="Delete task"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
               )}
             </div>
           </div>

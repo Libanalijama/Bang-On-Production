@@ -2,6 +2,17 @@
 
 All notable changes to the Bang On Post-Production Management Platform are documented here.
 
+## [0.3.0] — 2026-11-25
+
+### Changed & Added (UX Simplification + Creator Feedback Iteration)
+- **Custom Dark Studio Dropdowns (`apps/web/src/components/Select.tsx`):** Replaced native OS white `<select>` menus across Reviews, Episodes, Episode Workspace, Clip Factory, Media Library, Publishing, and Analytics with animated dark-navy popovers (no checkmarks, clean active highlight, zero text clipping, automatic upward flip near viewport bottom).
+- **Minimal, Breathable UI Overhaul:** Stripped verbose helper text across the app; replaced the cluttered 63-pill Team grid with clean active-role chips + Edit Roles & Add Member modals; simplified Dashboard to 4 headline cards with expandable 12-metric drawer; moved Create Episode, Generate Clips, and Schedule Release into clean modals; grouped sidebar cleanly.
+- **Reviews Player Upgrades (`ReviewsPage.tsx`):** Replaced verbose annotation text with a minimal `✎ Drawing` pill; added a `Clear` In/Out button beside `In` / `Out`; auto-resets comment type back to `Timestamp` (`@ time`) after posting or resuming/scrubbing playback; added Delete Comment and Undo Approval controls.
+- **AI SEO Packaging Generator (`POST /api/deliverables/:id/packaging/ai-generate`):** One-click generation of primary title, 3 clickable alternative titles, structured description, keywords, and hashtags (thumbnails stay human-uploaded with a new 1-click direct upload right inside Packaging).
+- **Undo / Delete Everywhere Practical:** Added `DELETE /api/publishing/:id` (undo scheduled or published post and restore `approved` status), `DELETE /api/comments/:id`, `POST /api/versions/:id/revoke-approval`, `DELETE /api/clips/:id`, `DELETE /api/tasks/:id`, `DELETE /api/thumbnails/:id`, `DELETE /api/episodes/:id` (archive), and `DELETE /api/team/users/:id`.
+- **Real Social Platform OAuth & API Connectors (`apps/api/src/routes/integrations.ts`):** Added in-app Connect Channels modal for YouTube Data/Analytics OAuth 2.0 (with real resumable scheduled uploads & live `POST /api/analytics/sync`), Instagram Reels Graph API token setup, and TikTok Content Posting API credentials.
+- **Interactive First-Time Onboarding Walkthrough (`apps/web/src/components/OnboardingTour.tsx`):** 6-step guided tour shown automatically on first visit and replayable anytime via the top-bar `Tour` button.
+
 ## [0.2.0] — 2026-11-25
 
 ### Added

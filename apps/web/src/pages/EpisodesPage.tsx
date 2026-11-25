@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Clapperboard, Plus, Search } from 'lucide-react';
+import { Clapperboard, Plus, Search, X } from 'lucide-react';
+import { Select } from '../components/Select';
 import { api, prettyStatus, statusColor } from '../lib/api';
 import { playTone } from '../lib/sound';
 import { hasRole, type AuthUser, type RouteState } from '../lib/types';
@@ -11,7 +12,7 @@ interface Props {
 
 export function EpisodesPage({ user, onNavigate }: Props) {
   const [episodes, setEpisodes] = useState<Array<Record<string, unknown>>>([]);
-  const [shows, setShows] = useState<Array<{ id: string; title: string; show_type: string; short_name: string }>>([]);
+  const [shows, setShows] = useState<Array<{ id: string; title: string; show_type: string; brand_color: string }>>([]);
   const [team, setTeam] = useState<Array<{ id: string; name: string; roles: string[] }>>([]);
   const [search, setSearch] = useState('');
   const [showFilter, setShowFilter] = useState('');
@@ -36,10 +37,10 @@ export function EpisodesPage({ user, onNavigate }: Props) {
     if (search) qs.set('search', search);
     const [epRes, shRes, tmRes] = await Promise.all([
       api<{ episodes: Array<Record<string, unknown>> }>(`/api/episodes?${qs.toString()}`),
-      api<{ shows: Array<{ id: string; title: string; show_type: string; short_name: string }> }>('/api/shows'),
+      api<{ shows: Array<{ id: string; title: string; show_type: string; brand_color: string }> }>('/api/shows'),
       api<{ users: Array<{ id: string; name: string; roles: string[] }> }>('/api/team'),
     ]);
-    setEpisodes(epRes.episodes);
+    setEpisodes(epRes.episodes.filter((e) => e.status !== 'archived'));
     const selectableShows = shRes.shows.filter((s) => s.show_type !== 'parent_brand');
     setShows(selectableShows);
     if (!form.show_id && selectableShows[0]) {
@@ -78,192 +79,200 @@ export function EpisodesPage({ user, onNavigate }: Props) {
   const editors = team.filter((u) => u.roles.includes('editor') || u.roles.includes('producer'));
 
   return (
-    <div className="space-y-4 max-w-[1550px] mx-auto">
+    <div className="space-y-5 max-w-[1440px] mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="text-[10px] font-display uppercase tracking-widest text-sky-400 font-bold">
-            Permanent Episode Workspaces
-          </div>
           <h1 className="font-display text-2xl font-bold text-white">Episodes</h1>
+          <p className="text-xs text-slate-400 mt-0.5">Select any episode to open its workspace</p>
         </div>
         {canCreate && (
           <button
-            onClick={() => setCreateOpen((o) => !o)}
-            className="px-3.5 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 text-[#070A12] font-display font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+            onClick={() => setCreateOpen(true)}
+            className="px-4 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-[#070A12] font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> Create Episode
+            <Plus className="w-4 h-4" /> New Episode
           </button>
         )}
       </div>
 
-      {createOpen && (
-        <form onSubmit={handleCreate} className="hud-card p-4 border-t-2 border-t-sky-400 space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-            <select
-              required
-              value={form.show_id}
-              onChange={(e) => setForm({ ...form, show_id: e.target.value })}
-              className="px-3 py-2 rounded bg-[#070A12] border border-slate-700"
-            >
-              {shows.map((s) => (
-                <option key={s.id} value={s.id}>{s.title}</option>
-              ))}
-            </select>
-            <input
-              type="number"
-              min={1}
-              required
-              value={form.episode_number}
-              onChange={(e) => setForm({ ...form, episode_number: Number(e.target.value) })}
-              placeholder="Episode #"
-              className="px-3 py-2 rounded bg-[#070A12] border border-slate-700"
-            />
-            <input
-              required
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              placeholder="Episode Title"
-              className="md:col-span-2 px-3 py-2 rounded bg-[#070A12] border border-slate-700"
-            />
-            <select
-              value={form.assigned_editor_id}
-              onChange={(e) => setForm({ ...form, assigned_editor_id: e.target.value })}
-              className="px-3 py-2 rounded bg-[#070A12] border border-slate-700"
-            >
-              <option value="">Assign Editor (Optional)...</option>
-              {editors.map((u) => (
-                <option key={u.id} value={u.id}>{u.name}</option>
-              ))}
-            </select>
-            <input
-              type="date"
-              value={form.edit_deadline}
-              onChange={(e) => setForm({ ...form, edit_deadline: e.target.value })}
-              className="px-3 py-2 rounded bg-[#070A12] border border-slate-700"
-            />
-            <input
-              value={form.editing_instructions}
-              onChange={(e) => setForm({ ...form, editing_instructions: e.target.value })}
-              placeholder="Initial editing brief / instructions..."
-              className="md:col-span-2 px-3 py-2 rounded bg-[#070A12] border border-slate-700"
-            />
-          </div>
-          {error && <div className="text-xs text-rose-400">{error}</div>}
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setCreateOpen(false)} className="px-3 py-1.5 rounded bg-slate-800 text-xs cursor-pointer">
-              Cancel
-            </button>
-            <button type="submit" className="px-4 py-1.5 rounded bg-emerald-400 text-[#070A12] font-bold text-xs cursor-pointer">
-              Create & Open Workspace
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* Filters */}
-      <div className="hud-card p-3 flex flex-wrap items-center gap-2.5">
-        <div className="relative flex-1 min-w-[200px]">
+      {/* Clean Filter Bar with Custom Dark Dropdowns */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="relative flex-1 min-w-[220px] max-w-md">
           <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-2.5" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && load()}
-            placeholder="Search by code, title, or show..."
-            className="w-full pl-8 pr-3 py-1.5 rounded bg-[#070A12] border border-slate-700 text-xs"
+            placeholder="Search episodes..."
+            className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#0B111E] border border-white/10 text-xs focus:outline-none focus:border-sky-400/60"
           />
         </div>
-        <select
+        <Select
           value={showFilter}
-          onChange={(e) => setShowFilter(e.target.value)}
-          className="px-3 py-1.5 rounded bg-[#070A12] border border-slate-700 text-xs"
-        >
-          <option value="">All Shows</option>
-          {shows.map((s) => (
-            <option key={s.id} value={s.id}>{s.title}</option>
-          ))}
-        </select>
-        <select
+          onChange={setShowFilter}
+          className="w-56"
+          options={[
+            { value: '', label: 'All Shows' },
+            ...shows.map((s) => ({ value: s.id, label: s.title, dotColor: s.brand_color })),
+          ]}
+        />
+        <Select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-1.5 rounded bg-[#070A12] border border-slate-700 text-xs"
-        >
-          <option value="">All Statuses</option>
-          {[
-            'footage_pending',
-            'footage_received',
-            'awaiting_assignment',
-            'assigned',
-            'editing',
-            'awaiting_review',
-            'revisions_required',
-            'approved',
-            'ready_to_publish',
-            'scheduled',
-            'published',
-            'blocked',
-          ].map((s) => (
-            <option key={s} value={s}>{prettyStatus(s)}</option>
-          ))}
-        </select>
-        <button onClick={load} className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer">
-          Filter
-        </button>
+          onChange={setStatusFilter}
+          className="w-44"
+          options={[
+            { value: '', label: 'All Statuses' },
+            ...[
+              'footage_pending',
+              'footage_received',
+              'assigned',
+              'editing',
+              'awaiting_review',
+              'revisions_required',
+              'approved',
+              'scheduled',
+              'published',
+            ].map((s) => ({ value: s, label: prettyStatus(s) })),
+          ]}
+        />
       </div>
 
-      {/* Episodes Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+      {/* Clean, Spacious Episode Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {episodes.map((ep) => {
-          const prog = ep.progress as { percent: number; requiredDeliverablesApproved: number; requiredDeliverablesTotal: number; clipsApproved: number; clipsTotal: number };
+          const prog = ep.progress as { percent: number };
           return (
             <button
               key={ep.id as string}
               onClick={() => onNavigate({ page: 'episodes', episodeId: ep.id as string })}
-              className="hud-card hud-card-interactive p-4 text-left cursor-pointer flex flex-col justify-between gap-3"
-              style={{ borderTopColor: ep.brand_color as string, borderTopWidth: '3px' }}
+              className="hud-card hud-card-interactive p-5 text-left cursor-pointer flex flex-col justify-between gap-4"
             >
               <div>
-                <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <span className="font-mono-tc text-xs font-bold" style={{ color: ep.brand_color as string }}>
+                <div className="flex items-center justify-between gap-2 mb-2.5">
+                  <span className="inline-flex items-center gap-2 text-xs font-mono-tc font-semibold text-slate-300">
+                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: ep.brand_color as string }} />
                     {ep.code as string}
                   </span>
-                  <span className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${statusColor(ep.status as string)}`}>
+                  <span className={`px-2 py-0.5 rounded-md border text-[11px] font-medium ${statusColor(ep.status as string)}`}>
                     {prettyStatus(ep.status as string)}
                   </span>
                 </div>
-                <h3 className="font-display font-bold text-base text-white">{ep.title as string}</h3>
-                <div className="text-xs text-slate-400 mt-0.5">{ep.show_title as string} · {ep.season_title as string}</div>
+                <h3 className="font-display font-semibold text-base text-white leading-snug">{ep.title as string}</h3>
+                <div className="text-xs text-slate-400 mt-1">{ep.show_title as string}</div>
               </div>
 
-              <div className="space-y-2">
-                <div>
-                  <div className="flex justify-between text-[11px] mb-1">
-                    <span className="text-slate-400">Episode Progression</span>
-                    <span className="font-mono-tc font-bold text-white">{prog.percent}%</span>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all duration-500"
-                      style={{ width: `${prog.percent}%`, backgroundColor: ep.brand_color as string }}
-                    />
-                  </div>
+              <div className="space-y-2.5">
+                <div className="h-1.5 rounded-full bg-slate-800/90 overflow-hidden">
+                  <div className="h-full rounded-full transition-all duration-500" style={{ width: `${prog.percent}%`, backgroundColor: ep.brand_color as string }} />
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-slate-800/80">
-                  <span>Editor: <strong className="text-slate-200">{(ep.editor_name as string) || 'Unassigned'}</strong></span>
-                  <span className="font-mono-tc">
-                    Core {prog.requiredDeliverablesApproved}/{prog.requiredDeliverablesTotal} · Clips {prog.clipsApproved}/{prog.clipsTotal}
-                  </span>
+                <div className="flex items-center justify-between text-xs text-slate-400">
+                  <span>{(ep.editor_name as string) || 'Unassigned'}</span>
+                  <span className="font-mono-tc text-slate-300">{prog.percent}%</span>
                 </div>
               </div>
             </button>
           );
         })}
         {episodes.length === 0 && (
-          <div className="md:col-span-3 hud-card p-10 text-center text-sm text-slate-400">
+          <div className="md:col-span-3 hud-card p-12 text-center text-sm text-slate-400">
             <Clapperboard className="w-8 h-8 mx-auto mb-2 text-slate-600" />
-            No episodes match your filter. Create a new episode to start the post-production workflow.
+            No episodes found. Click <strong>New Episode</strong> to start one.
           </div>
         )}
       </div>
+
+      {/* Clean New Episode Modal */}
+      {createOpen && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <form onSubmit={handleCreate} className="w-full max-w-lg rounded-2xl bg-[#0F172A] border border-white/12 p-6 space-y-4 dropdown-pop">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold text-white">New Episode</h2>
+              <button type="button" onClick={() => setCreateOpen(false)} className="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-3 gap-3">
+                <div className="col-span-2">
+                  <label className="block text-slate-400 mb-1">Show</label>
+                  <Select
+                    value={form.show_id}
+                    onChange={(v) => setForm({ ...form, show_id: v })}
+                    className="w-full"
+                    options={shows.map((s) => ({ value: s.id, label: s.title, dotColor: s.brand_color }))}
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-400 mb-1">Episode #</label>
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    value={form.episode_number}
+                    onChange={(e) => setForm({ ...form, episode_number: Number(e.target.value) })}
+                    className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-400 mb-1">Episode Title</label>
+                <input
+                  required
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  placeholder="e.g. Premier League Legends & Wild Misses"
+                  className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-400 mb-1">Assign Editor</label>
+                  <Select
+                    value={form.assigned_editor_id}
+                    onChange={(v) => setForm({ ...form, assigned_editor_id: v })}
+                    className="w-full"
+                    options={[{ value: '', label: 'Unassigned' }, ...editors.map((u) => ({ value: u.id, label: u.name }))]}
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-400 mb-1">Deadline</label>
+                  <input
+                    type="date"
+                    value={form.edit_deadline}
+                    onChange={(e) => setForm({ ...form, edit_deadline: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-400 mb-1">Editing Brief</label>
+                <textarea
+                  rows={3}
+                  value={form.editing_instructions}
+                  onChange={(e) => setForm({ ...form, editing_instructions: e.target.value })}
+                  placeholder="Notes for the editor..."
+                  className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10"
+                />
+              </div>
+            </div>
+
+            {error && <div className="text-xs text-rose-400">{error}</div>}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setCreateOpen(false)} className="px-4 py-2 rounded-lg bg-white/[0.06] text-xs text-slate-300 cursor-pointer">
+                Cancel
+              </button>
+              <button type="submit" className="px-4 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 text-[#070A12] font-semibold text-xs cursor-pointer">
+                Create Episode
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
