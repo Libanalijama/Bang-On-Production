@@ -1,12 +1,23 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: dark;
   --bg-obsidian: #080c15;
   --bg-navy: #0c1220;
   --bg-panel: #111827;
   --bg-panel-hover: #172135;
   --border-subtle: rgba(255, 255, 255, 0.08);
   --border-glow: rgba(56, 189, 248, 0.35);
+}
+
+/* Remove harsh native browser number spinners */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
 }
 
 body {

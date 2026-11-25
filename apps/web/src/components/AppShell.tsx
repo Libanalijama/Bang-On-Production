@@ -106,8 +106,9 @@ export function AppShell({
           onClick={() => onNavigate({ page: 'dashboard' })}
           className="h-14 px-4 flex items-center gap-2.5 border-b border-white/[0.06] cursor-pointer hover:bg-white/[0.02]"
         >
-          <img src="/brand/bang-on-white.png" alt="Bang On" className="h-7 w-auto object-contain" />
-          <span className="font-display text-sm font-bold text-white tracking-tight">Studio</span>
+          <img src="/brand/bang-on-logo-dark.png" alt="Bang On" className="h-5 w-auto object-contain" />
+          <span className="h-4 w-px bg-white/15" />
+          <span className="font-display text-xs font-semibold text-slate-300 tracking-wide uppercase">Studio</span>
         </div>
 
         <nav className="flex-1 overflow-y-auto py-4 px-2.5 space-y-5">

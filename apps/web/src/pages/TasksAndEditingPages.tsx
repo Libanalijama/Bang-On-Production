@@ -85,32 +85,45 @@ export function MyTasksPage({ user, onNavigate }: { user: AuthUser; onNavigate: 
 
       {createOpen && (
         <form onSubmit={createTask} className="hud-card p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs border-t-2 border-t-sky-400">
-          <select value={form.episode_id} onChange={(e) => setForm({ ...form, episode_id: e.target.value })} className="px-3 py-2 rounded bg-[#070A12] border border-slate-700">
-            {episodes.map((ep) => (
-              <option key={ep.id} value={ep.id}>{ep.code} — {ep.title}</option>
-            ))}
-          </select>
-          <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Task title" className="md:col-span-2 px-3 py-2 rounded bg-[#070A12] border border-slate-700" />
-          <select value={form.task_type} onChange={(e) => setForm({ ...form, task_type: e.target.value })} className="px-3 py-2 rounded bg-[#070A12] border border-slate-700">
-            <option value="edit_long_form">Edit Long-Form</option>
-            <option value="edit_clip">Edit Short-Form Clip</option>
-            <option value="revisions">Address Revisions</option>
-            <option value="thumbnail">Thumbnail Design</option>
-            <option value="packaging">Packaging</option>
-            <option value="ai_agent">AI Agent Assisted Task</option>
-          </select>
-          <select value={form.assigned_to_id} onChange={(e) => setForm({ ...form, assigned_to_id: e.target.value })} className="px-3 py-2 rounded bg-[#070A12] border border-slate-700">
-            {team.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-          </select>
-          <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className="px-3 py-2 rounded bg-[#070A12] border border-slate-700">
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
-            <option value="urgent">Urgent</option>
-          </select>
-          <input type="date" value={form.due_at} onChange={(e) => setForm({ ...form, due_at: e.target.value })} className="px-3 py-2 rounded bg-[#070A12] border border-slate-700" />
+          <Select
+            value={form.episode_id}
+            onChange={(val) => setForm({ ...form, episode_id: val })}
+            placeholder="Choose episode..."
+            options={episodes.map((ep) => ({ value: ep.id, label: `${ep.code} — ${ep.title}` }))}
+          />
+          <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Task title" className="md:col-span-2 px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10 focus:outline-none focus:border-sky-400/60" />
+          <Select
+            value={form.task_type}
+            onChange={(val) => setForm({ ...form, task_type: val })}
+            options={[
+              { value: 'edit_long_form', label: 'Edit Long-Form' },
+              { value: 'edit_clip', label: 'Edit Short-Form Clip' },
+              { value: 'revisions', label: 'Address Revisions' },
+              { value: 'thumbnail', label: 'Thumbnail Design' },
+              { value: 'packaging', label: 'Packaging' },
+              { value: 'ai_agent', label: 'AI Agent Assisted Task' },
+            ]}
+          />
+          <Select
+            value={form.assigned_to_id}
+            onChange={(val) => setForm({ ...form, assigned_to_id: val })}
+            placeholder="Assign to..."
+            options={team.map((u) => ({ value: u.id, label: u.name }))}
+          />
+          <Select
+            value={form.priority}
+            onChange={(val) => setForm({ ...form, priority: val })}
+            options={[
+              { value: 'low', label: 'Low Priority' },
+              { value: 'medium', label: 'Medium Priority' },
+              { value: 'high', label: 'High Priority' },
+              { value: 'urgent', label: 'Urgent Priority' },
+            ]}
+          />
+          <input type="date" value={form.due_at} onChange={(e) => setForm({ ...form, due_at: e.target.value })} className="px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10 focus:outline-none focus:border-sky-400/60" />
           <div className="flex items-center justify-end gap-2">
-            <button type="submit" className="px-4 py-2 rounded bg-emerald-400 text-[#070A12] font-bold cursor-pointer">Create Task</button>
+            <button type="button" onClick={() => setCreateOpen(false)} className="px-3 py-2 rounded-lg bg-white/[0.06] hover:bg-white/10 text-slate-300 cursor-pointer">Cancel</button>
+            <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-[#070A12] font-semibold cursor-pointer">Create Task</button>
           </div>
         </form>
       )}

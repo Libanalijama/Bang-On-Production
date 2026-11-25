@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Layers, Plus, Save, Scissors, Tv } from 'lucide-react';
+import { Layers, Plus, Save, Scissors, Tv, X } from 'lucide-react';
+import { Select } from '../components/Select';
 import { api } from '../lib/api';
 import { playTone } from '../lib/sound';
 import { hasRole, type AuthUser, type RouteState } from '../lib/types';
@@ -137,7 +138,10 @@ export function ShowsPage({ user, onNavigate }: Props) {
       </div>
 
       {msg && (
-        <div className="p-3 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-xs text-emerald-300">{msg}</div>
+        <div className="px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-200 flex items-center justify-between gap-3">
+          <span>{msg}</span>
+          <button onClick={() => setMsg('')} className="text-emerald-300/80 hover:text-white cursor-pointer p-0.5"><X className="w-3.5 h-3.5" /></button>
+        </div>
       )}
 
       {showCreate && canManage && (
@@ -147,63 +151,59 @@ export function ShowsPage({ user, onNavigate }: Props) {
             placeholder="Show Title"
             value={form.title}
             onChange={(e) => setForm({ ...form, title: e.target.value })}
-            className="px-3 py-2 rounded bg-[#070A12] border border-slate-700 text-xs"
+            className="px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10 text-xs focus:outline-none focus:border-sky-400/60"
           />
           <input
             required
             placeholder="Short Code (e.g. TGIQ)"
             value={form.short_name}
             onChange={(e) => setForm({ ...form, short_name: e.target.value.toUpperCase() })}
-            className="px-3 py-2 rounded bg-[#070A12] border border-slate-700 text-xs"
+            className="px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10 text-xs focus:outline-none focus:border-sky-400/60"
           />
-          <select
+          <Select
             value={form.show_type}
-            onChange={(e) => setForm({ ...form, show_type: e.target.value as 'show' | 'edition' | 'parent_brand' })}
-            className="px-3 py-2 rounded bg-[#070A12] border border-slate-700 text-xs"
-          >
-            <option value="show">Standalone Show</option>
-            <option value="edition">Edition of Parent Brand</option>
-            <option value="parent_brand">Parent Brand</option>
-          </select>
+            onChange={(val) => setForm({ ...form, show_type: val as 'show' | 'edition' | 'parent_brand' })}
+            options={[
+              { value: 'show', label: 'Standalone Show' },
+              { value: 'edition', label: 'Edition of Parent Brand' },
+              { value: 'parent_brand', label: 'Parent Brand' },
+            ]}
+          />
           {form.show_type === 'edition' ? (
-            <select
+            <Select
               value={form.parent_show_id}
-              onChange={(e) => setForm({ ...form, parent_show_id: e.target.value })}
-              className="px-3 py-2 rounded bg-[#070A12] border border-slate-700 text-xs"
-            >
-              <option value="">Select Parent Brand...</option>
-              {parentBrands.map((p) => (
-                <option key={p.id} value={p.id}>{p.title}</option>
-              ))}
-            </select>
+              onChange={(val) => setForm({ ...form, parent_show_id: val })}
+              placeholder="Select Parent Brand..."
+              options={parentBrands.map((p) => ({ value: p.id, label: p.title }))}
+            />
           ) : (
             <input
               placeholder="Format (e.g. 2-presenter discussion)"
               value={form.format}
               onChange={(e) => setForm({ ...form, format: e.target.value })}
-              className="px-3 py-2 rounded bg-[#070A12] border border-slate-700 text-xs"
+              className="px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10 text-xs focus:outline-none focus:border-sky-400/60"
             />
           )}
           <div className="flex items-center gap-2 text-xs">
             <label className="text-slate-400">Color</label>
             <input type="color" value={form.brand_color} onChange={(e) => setForm({ ...form, brand_color: e.target.value })} className="h-8 w-12 bg-transparent cursor-pointer" />
             <label className="text-slate-400 ml-2">Clips/Ep</label>
-            <input type="number" min={0} max={30} value={form.short_clip} onChange={(e) => setForm({ ...form, short_clip: Number(e.target.value) })} className="w-16 px-2 py-1.5 rounded bg-[#070A12] border border-slate-700" />
+            <input type="number" min={0} max={30} value={form.short_clip} onChange={(e) => setForm({ ...form, short_clip: Number(e.target.value) })} className="w-16 px-2 py-1.5 rounded-lg bg-[#0B111E] border border-white/10" />
           </div>
-          <select
+          <Select
             value={form.defaultFraming}
-            onChange={(e) => setForm({ ...form, defaultFraming: e.target.value })}
-            className="px-3 py-2 rounded bg-[#070A12] border border-slate-700 text-xs"
-          >
-            <option value="active_speaker">Default Framing: Active Speaker</option>
-            <option value="split_2up">Default Framing: 2-Presenter Split</option>
-            <option value="panel_safe">Default Framing: 7-Person Panel Safe</option>
-          </select>
+            onChange={(val) => setForm({ ...form, defaultFraming: val })}
+            options={[
+              { value: 'active_speaker', label: 'Framing: Active Speaker' },
+              { value: 'split_2up', label: 'Framing: 2-Presenter Split' },
+              { value: 'panel_safe', label: 'Framing: 7-Person Panel Safe' },
+            ]}
+          />
           <div className="md:col-span-2 flex justify-end gap-2">
-            <button type="button" onClick={() => setShowCreate(false)} className="px-3 py-2 rounded bg-slate-800 text-xs text-slate-300 cursor-pointer">
+            <button type="button" onClick={() => setShowCreate(false)} className="px-3 py-2 rounded-lg bg-white/[0.06] hover:bg-white/10 text-xs text-slate-300 cursor-pointer">
               Cancel
             </button>
-            <button type="submit" className="px-4 py-2 rounded bg-emerald-400 text-[#070A12] font-bold text-xs cursor-pointer">
+            <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-[#070A12] font-semibold text-xs cursor-pointer">
               Create Show
             </button>
           </div>
@@ -278,23 +278,24 @@ export function ShowsPage({ user, onNavigate }: Props) {
                   />
                 </label>
               ))}
-              <label className="block">
-                <span className="text-slate-400 uppercase text-[10px] tracking-wider">Default Clip Framing</span>
-                <select
+              <div className="block">
+                <span className="text-slate-400 uppercase text-[10px] tracking-wider block mb-1">Default Clip Framing</span>
+                <Select
                   value={editingShow.clipping_strategy.defaultFraming || 'active_speaker'}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     setEditingShow({
                       ...editingShow,
-                      clipping_strategy: { ...editingShow.clipping_strategy, defaultFraming: e.target.value },
+                      clipping_strategy: { ...editingShow.clipping_strategy, defaultFraming: val },
                     })
                   }
-                  className="mt-1 w-full px-2.5 py-1.5 rounded bg-[#070A12] border border-slate-700"
-                >
-                  <option value="active_speaker">Active Speaker</option>
-                  <option value="split_2up">2-Presenter Split (9:16)</option>
-                  <option value="panel_safe">7-Person Panel Safe</option>
-                </select>
-              </label>
+                  className="w-full"
+                  options={[
+                    { value: 'active_speaker', label: 'Active Speaker' },
+                    { value: 'split_2up', label: '2-Presenter Split (9:16)' },
+                    { value: 'panel_safe', label: '7-Person Panel Safe' },
+                  ]}
+                />
+              </div>
             </div>
             <label className="block text-xs mb-4">
               <span className="text-slate-400 uppercase text-[10px] tracking-wider">AI Highlight Prompt Strategy</span>

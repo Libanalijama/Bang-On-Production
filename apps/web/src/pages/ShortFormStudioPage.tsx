@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Cpu, Grid, List, Play, RefreshCw, RotateCw, Scissors, Sliders, Sparkles, Trash2, X, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, Cpu, Grid, List, Play, RefreshCw, RotateCw, Scissors, Sliders, Sparkles, Trash2, X, XCircle } from 'lucide-react';
 import { Select } from '../components/Select';
 import { api, prettyStatus, statusColor } from '../lib/api';
 import { playTone } from '../lib/sound';
@@ -349,12 +349,22 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
                     </div>
                   )}
 
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={(e) => setSelectedIds((prev) => (e.target.checked ? [...prev, c.id as string] : prev.filter((id) => id !== c.id)))}
-                    className="absolute top-3 left-3 w-4 h-4 accent-sky-400 cursor-pointer"
-                  />
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={checked}
+                    onClick={() =>
+                      setSelectedIds((prev) => (checked ? prev.filter((id) => id !== c.id) : [...prev, c.id as string]))
+                    }
+                    className={`absolute top-3 left-3 w-5 h-5 rounded-md border flex items-center justify-center transition cursor-pointer ${
+                      checked
+                        ? 'bg-sky-400 border-sky-300 text-[#070A12]'
+                        : 'bg-[#080C15]/80 border-white/25 hover:border-sky-400/70 text-transparent'
+                    }`}
+                    title={checked ? 'Deselect clip' : 'Select clip'}
+                  >
+                    <Check className="w-3.5 h-3.5 stroke-[3]" />
+                  </button>
 
                   <div className={`absolute top-2.5 right-2.5 w-10 h-11 rating-shield bg-gradient-to-b ${scoreShieldStyle(score)} flex flex-col items-center justify-center`}>
                     <span className="font-display font-bold text-sm leading-none">{score}</span>

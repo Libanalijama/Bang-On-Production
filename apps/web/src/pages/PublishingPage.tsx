@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, CheckCircle2, ExternalLink, Link2, Plus, RotateCw, Trash2, UploadCloud, X } from 'lucide-react';
+import { Calendar, CheckCircle2, ChevronDown, ChevronRight, ClipboardCopy, ExternalLink, Link2, Plus, RotateCw, Settings2, Trash2, UploadCloud, X } from 'lucide-react';
 import { Select } from '../components/Select';
 import { api, prettyStatus, statusColor } from '../lib/api';
 import { playTone } from '../lib/sound';
@@ -13,6 +13,7 @@ export function PublishingPage({ user }: { user: AuthUser }) {
 
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
+  const [devSetupOpen, setDevSetupOpen] = useState(false);
 
   const [form, setForm] = useState({
     deliverable_id: '',
@@ -178,8 +179,22 @@ export function PublishingPage({ user }: { user: AuthUser }) {
         </div>
       </div>
 
-      {msg && <div className="px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-300">{msg}</div>}
-      {err && <div className="px-4 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300">{err}</div>}
+      {msg && (
+        <div className="px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-200 flex items-center justify-between gap-3">
+          <span>{msg}</span>
+          <button onClick={() => setMsg('')} className="text-emerald-300/80 hover:text-white cursor-pointer p-0.5" title="Dismiss">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+      {err && (
+        <div className="px-4 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-200 flex items-center justify-between gap-3">
+          <span>{err}</span>
+          <button onClick={() => setErr('')} className="text-rose-300/80 hover:text-white cursor-pointer p-0.5" title="Dismiss">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Scheduled & Published Releases with Undo/Delete */}
       <div className="space-y-3">
@@ -350,60 +365,242 @@ export function PublishingPage({ user }: { user: AuthUser }) {
         </div>
       )}
 
-      {/* Connect Social APIs Modal (YouTube, Instagram, TikTok) */}
-      {connectOpen && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <form onSubmit={saveSocialKeys} className="w-full max-w-lg rounded-2xl bg-[#0F172A] border border-white/12 p-6 space-y-4 dropdown-pop text-xs max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold text-white">Connect Social Channels</h2>
-              <button type="button" onClick={() => setConnectOpen(false)} className="p-1 text-slate-400 hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
-            </div>
+      {/* Simplified Connect Social Channels Modal (Clean 1-Click Cards + Collapsible Admin Developer Setup) */}
+      {connectOpen && (() => {
+        const ytConnected = accounts.some((a) => (a.platform === 'youtube' || a.platform === 'youtube_shorts') && a.auth_mode === 'oauth_connected');
+        const igConnected = Boolean(socialStatus.instagram?.hasAccessToken) || accounts.some((a) => a.platform === 'instagram_reels' && a.auth_mode === 'oauth_connected');
+        const ttReady = Boolean(socialStatus.tiktok?.hasClientKey);
+        const ytKeysSaved = Boolean(socialStatus.youtube?.hasClientId);
+        const ytRedirectUri = String(socialStatus.youtube?.redirectUri || 'http://127.0.0.1:4000/api/oauth/youtube/callback');
 
-            {/* YouTube */}
-            <div className="p-3.5 rounded-xl bg-[#0B111E] border border-white/[0.07] space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-white">YouTube & YouTube Analytics</span>
-                <span className="text-[11px] text-slate-400">
-                  {socialStatus.youtube?.hasClientId ? 'App Keys Saved' : 'Needs Google OAuth Keys'}
-                </span>
+        return (
+          <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div className="w-full max-w-lg rounded-2xl bg-[#0F172A] border border-white/12 p-6 space-y-4 dropdown-pop text-xs max-h-[90vh] overflow-y-auto">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-white">Connect Social Channels</h2>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Admins save developer app keys once — after that, anyone connects with one click. Manual publishing always works without API keys.
+                  </p>
+                </div>
+                <button type="button" onClick={() => setConnectOpen(false)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <input placeholder="Google OAuth Client ID" value={oauthForm.ytClientId} onChange={(e) => setOauthForm({ ...oauthForm, ytClientId: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10" />
-              <input type="password" placeholder="Google OAuth Client Secret" value={oauthForm.ytClientSecret} onChange={(e) => setOauthForm({ ...oauthForm, ytClientSecret: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10" />
-              <div className="text-[11px] text-slate-500 font-mono-tc">
-                Redirect URI: {String(socialStatus.youtube?.redirectUri || 'http://127.0.0.1:4000/api/oauth/youtube/callback')}
-              </div>
-              <button type="button" onClick={startYouTubeOAuth} className="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 font-medium cursor-pointer">
-                Sign in with Google / Connect YouTube
-              </button>
-            </div>
 
-            {/* Instagram */}
-            <div className="p-3.5 rounded-xl bg-[#0B111E] border border-white/[0.07] space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-white">Instagram Reels (Graph API)</span>
-                <span className="text-[11px] text-slate-400">{socialStatus.instagram?.hasAccessToken ? 'Connected' : 'Business Account Required'}</span>
-              </div>
-              <input placeholder="Instagram Business Account ID" value={oauthForm.igUserId} onChange={(e) => setOauthForm({ ...oauthForm, igUserId: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10" />
-              <input type="password" placeholder="Long-lived Meta Graph Access Token" value={oauthForm.igAccessToken} onChange={(e) => setOauthForm({ ...oauthForm, igAccessToken: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10" />
-            </div>
+              {/* Clean 1-Click Channel Cards */}
+              <div className="space-y-2.5">
+                {/* YouTube */}
+                <div className="p-4 rounded-xl bg-[#0B111E] border border-white/[0.07] flex items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-white text-sm">YouTube & Analytics</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                          ytConnected
+                            ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                            : ytKeysSaved
+                              ? 'bg-sky-500/15 border-sky-500/30 text-sky-300'
+                              : 'bg-white/[0.05] border-white/10 text-slate-400'
+                        }`}
+                      >
+                        {ytConnected ? 'Connected' : ytKeysSaved ? 'Ready to Sign In' : 'Manual Mode'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      {ytConnected
+                        ? 'Direct upload, scheduling, and live YouTube analytics enabled.'
+                        : ytKeysSaved
+                          ? 'Google app is ready. Sign in to connect your Bang On channel.'
+                          : 'Add Google OAuth keys once in Admin Setup to enable 1-click sign-in.'}
+                    </p>
+                  </div>
+                  {ytKeysSaved ? (
+                    <button
+                      type="button"
+                      onClick={startYouTubeOAuth}
+                      className="px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-semibold text-xs shrink-0 cursor-pointer"
+                    >
+                      {ytConnected ? 'Reconnect' : 'Sign in with Google'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setDevSetupOpen(true)}
+                      className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 text-slate-200 font-medium shrink-0 cursor-pointer"
+                    >
+                      Set up
+                    </button>
+                  )}
+                </div>
 
-            {/* TikTok */}
-            <div className="p-3.5 rounded-xl bg-[#0B111E] border border-white/[0.07] space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-white">TikTok Content Posting API</span>
-                <span className="text-[11px] text-slate-400">{socialStatus.tiktok?.hasClientKey ? 'App Keys Saved' : 'Requires TikTok App Review'}</span>
-              </div>
-              <input placeholder="TikTok Client Key" value={oauthForm.ttClientKey} onChange={(e) => setOauthForm({ ...oauthForm, ttClientKey: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10" />
-              <input type="password" placeholder="TikTok Client Secret" value={oauthForm.ttClientSecret} onChange={(e) => setOauthForm({ ...oauthForm, ttClientSecret: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10" />
-            </div>
+                {/* Instagram Reels */}
+                <div className="p-4 rounded-xl bg-[#0B111E] border border-white/[0.07] flex items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-white text-sm">Instagram Reels</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                          igConnected
+                            ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                            : 'bg-white/[0.05] border-white/10 text-slate-400'
+                        }`}
+                      >
+                        {igConnected ? 'Connected' : 'Manual Mode'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      {igConnected ? 'Meta Business Graph token saved.' : 'Optional: add Meta Business Account ID & token in Admin Setup.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDevSetupOpen(true)}
+                    className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 text-slate-200 font-medium shrink-0 cursor-pointer"
+                  >
+                    {igConnected ? 'Manage' : 'Set up'}
+                  </button>
+                </div>
 
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setConnectOpen(false)} className="px-4 py-2 rounded-lg bg-white/[0.06] cursor-pointer">Close</button>
-              <button type="submit" className="px-4 py-2 rounded-lg bg-sky-400 text-[#070A12] font-semibold cursor-pointer">Save Credentials</button>
+                {/* TikTok */}
+                <div className="p-4 rounded-xl bg-[#0B111E] border border-white/[0.07] flex items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-white text-sm">TikTok</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                          ttReady
+                            ? 'bg-sky-500/15 border-sky-500/30 text-sky-300'
+                            : 'bg-white/[0.05] border-white/10 text-slate-400'
+                        }`}
+                      >
+                        {ttReady ? 'App Keys Saved' : 'Manual Mode'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      {ttReady ? 'TikTok Content Posting keys configured.' : 'Schedule & export clips now, or add TikTok Developer keys later.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDevSetupOpen(true)}
+                    className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 text-slate-200 font-medium shrink-0 cursor-pointer"
+                  >
+                    {ttReady ? 'Manage' : 'Set up'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Collapsible Admin Developer App Setup Drawer */}
+              <div className="rounded-xl border border-white/[0.08] bg-[#0B111E]/60 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setDevSetupOpen((o) => !o)}
+                  className="w-full px-4 py-3 flex items-center justify-between text-xs font-medium text-slate-300 hover:text-white hover:bg-white/[0.03] cursor-pointer transition"
+                >
+                  <span className="flex items-center gap-2">
+                    <Settings2 className="w-3.5 h-3.5 text-sky-400" />
+                    Admin Developer Setup (One-Time App Keys)
+                  </span>
+                  {devSetupOpen ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronRight className="w-4 h-4 text-slate-400" />}
+                </button>
+
+                {devSetupOpen && (
+                  <form onSubmit={saveSocialKeys} className="p-4 pt-2 border-t border-white/[0.06] space-y-4">
+                    {/* YouTube Keys */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-white">Google / YouTube OAuth App</span>
+                        <span className="text-[10px] text-slate-400">Google Cloud Console</span>
+                      </div>
+                      <input
+                        placeholder="Google OAuth Client ID"
+                        value={oauthForm.ytClientId}
+                        onChange={(e) => setOauthForm({ ...oauthForm, ytClientId: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10 focus:outline-none focus:border-sky-400/60"
+                      />
+                      <input
+                        type="password"
+                        placeholder="Google OAuth Client Secret"
+                        value={oauthForm.ytClientSecret}
+                        onChange={(e) => setOauthForm({ ...oauthForm, ytClientSecret: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10 focus:outline-none focus:border-sky-400/60"
+                      />
+                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#080C15] border border-white/[0.06] text-[10px] font-mono-tc text-slate-400">
+                        <span className="truncate">Redirect URI: {ytRedirectUri}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(ytRedirectUri);
+                            setMsg('Copied Redirect URI');
+                          }}
+                          className="text-sky-400 hover:text-sky-300 shrink-0 inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <ClipboardCopy className="w-3 h-3" /> Copy
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Instagram Keys */}
+                    <div className="space-y-2 pt-2 border-t border-white/[0.06]">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-white">Instagram Reels (Meta Graph API)</span>
+                        <span className="text-[10px] text-slate-400">Business Account</span>
+                      </div>
+                      <input
+                        placeholder="Instagram Business Account ID"
+                        value={oauthForm.igUserId}
+                        onChange={(e) => setOauthForm({ ...oauthForm, igUserId: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10 focus:outline-none focus:border-sky-400/60"
+                      />
+                      <input
+                        type="password"
+                        placeholder="Long-lived Meta Graph Access Token"
+                        value={oauthForm.igAccessToken}
+                        onChange={(e) => setOauthForm({ ...oauthForm, igAccessToken: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10 focus:outline-none focus:border-sky-400/60"
+                      />
+                    </div>
+
+                    {/* TikTok Keys */}
+                    <div className="space-y-2 pt-2 border-t border-white/[0.06]">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-white">TikTok Content Posting API</span>
+                        <span className="text-[10px] text-slate-400">TikTok for Developers</span>
+                      </div>
+                      <input
+                        placeholder="TikTok Client Key"
+                        value={oauthForm.ttClientKey}
+                        onChange={(e) => setOauthForm({ ...oauthForm, ttClientKey: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10 focus:outline-none focus:border-sky-400/60"
+                      />
+                      <input
+                        type="password"
+                        placeholder="TikTok Client Secret"
+                        value={oauthForm.ttClientSecret}
+                        onChange={(e) => setOauthForm({ ...oauthForm, ttClientSecret: e.target.value })}
+                        className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10 focus:outline-none focus:border-sky-400/60"
+                      />
+                    </div>
+
+                    <div className="flex justify-end">
+                      <button type="submit" className="px-4 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 text-[#070A12] font-semibold cursor-pointer">
+                        Save App Keys
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+
+              <div className="flex justify-end">
+                <button type="button" onClick={() => setConnectOpen(false)} className="px-4 py-2 rounded-lg bg-white/[0.06] hover:bg-white/10 text-slate-200 cursor-pointer">
+                  Done
+                </button>
+              </div>
             </div>
-          </form>
-        </div>
-      )}
+          </div>
+        );
+      })()}
     </div>
   );
 }

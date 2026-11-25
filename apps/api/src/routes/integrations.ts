@@ -400,6 +400,43 @@ export async function integrationsAndUndoRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
+  // Unlink Media Asset from Episode (NEVER deletes original file on NAS/disk!)
+  app.delete('/api/media/:id', { preHandler: requireRoles(['admin', 'producer', 'camera_crew']) }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const asset = queryOne<{ id: string; episode_id: string; file_name: string }>(
+      `SELECT id, episode_id, file_name FROM media_assets WHERE id = ?`,
+      id
+    );
+    if (!asset) return reply.code(404).send({ error: 'Media asset not found' });
+
+    const attachedToVersion = queryOne<{ id: string }>(
+      `SELECT id FROM video_versions WHERE media_asset_id = ? OR proxy_asset_id = ? LIMIT 1`,
+      id,
+      id
+    );
+    if (attachedToVersion) {
+      return reply.code(409).send({
+        error: 'This file is attached to a review cut version and cannot be removed while that version exists.',
+      });
+    }
+
+    withTransaction(() => {
+      runSql(`UPDATE media_assets SET proxy_asset_id = NULL WHERE proxy_asset_id = ?`, id);
+      runSql(`DELETE FROM thumbnails WHERE media_asset_id = ?`, id);
+      runSql(`DELETE FROM media_assets WHERE id = ?`, id);
+    });
+
+    logActivity({
+      actorId: req.authUser!.id,
+      action: 'media.unlinked',
+      entityType: 'media_asset',
+      entityId: id,
+      episodeId: asset.episode_id,
+      summary: `Removed "${asset.file_name}" from episode list (original file kept safely on disk)`,
+    });
+    return { ok: true, filePreservedOnDisk: true };
+  });
+
   // Archive / Delete Episode (Admin/Producer — never deletes original NAS files on disk!)
   app.delete('/api/episodes/:id', { preHandler: requireRoles(['admin', 'producer']) }, async (req, reply) => {
     const { id } = req.params as { id: string };

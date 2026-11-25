@@ -2,6 +2,17 @@
 
 All notable changes to the Bang On Post-Production Management Platform are documented here.
 
+## [0.3.1] — 2026-11-25
+
+### Fixed & Polished (Handover Flow, Transparent Dark Logo, Channel Connections & Native Input Audit)
+- **Authentic Dark-Mode Transparent Bang On Logo (`apps/web/public/brand/bang-on-logo-dark.png`):** Tightly cropped the official white-letters + red power-button Bang On logo on a clean 100% transparent background, removing the white rectangle from the sidebar (`AppShell.tsx`), login screen (`LoginScreen.tsx`), and show cards (`seed.ts`).
+- **Streamlined Footage Handover UX (`EpisodeWorkspacePage.tsx`, `apps/api/src/routes/media.ts`, `apps/api/src/routes/integrations.ts`):**
+  - Replaced the 3-button handover flow (`Save Draft` / `Confirm Handover` / `Verify Checksums`) with one clear **`Complete & Verify Handover`** primary action (disabled until at least one footage file is attached) plus a quiet `Save Notes` secondary action.
+  - Upgraded **Add Media** with **drag-and-drop multi-file upload**, automatic NAS folder creation on first upload, clear field labels, an expandable `"Link existing NAS file"` path input, and an inline list of attached files with safe **`DELETE /api/media/:id`** unlink (never deletes original files on disk).
+  - Replaced misleading hardcoded `3` / `4` counts with `0`-default / auto-detected stepper counters (`−` / `+`), replaced the native white checkbox with a sleek dark custom toggle switch, gated `Generate Clips` when 0 videos exist, added a header completion bar + `"Next"` stage indicator, and made all success/error banners dismissible (`×`).
+- **Simplified Connect Social Channels Modal (`PublishingPage.tsx`):** Replaced raw developer API textboxes with clean one-click **YouTube**, **Instagram Reels**, and **TikTok** channel cards and tucked one-time Client ID/Secret fields into a collapsible **"Admin Developer Setup"** drawer with a one-click Copy Redirect URI button.
+- **Zero Native White Dropdowns or Checkboxes App-Wide:** Replaced the final 8 native `<select>` elements in `ShowsPage.tsx` and `TasksAndEditingPages.tsx` with `<Select>`, replaced the Clip Factory card checkbox with a custom dark check button, and added `color-scheme: dark` + hidden native number spinners in `styles.css`.
+
 ## [0.3.0] — 2026-11-25
 
 ### Changed & Added (UX Simplification + Creator Feedback Iteration)

@@ -1,14 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Archive,
   ArrowLeft,
   Bot,
   CheckCircle2,
   ClipboardCopy,
+  FileAudio,
   FileVideo,
+  FolderSymlink,
   FolderPlus,
   HardDrive,
   Image as ImageIcon,
+  Minus,
+  Plus,
   Scissors,
   ShieldCheck,
   Sparkles,
@@ -16,6 +21,7 @@ import {
   Upload,
   Video,
   Wand2,
+  X,
 } from 'lucide-react';
 import { Select } from '../components/Select';
 import { api, formatBytes, prettyStatus, statusColor } from '../lib/api';
@@ -38,16 +44,21 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
   const [aiBrief, setAiBrief] = useState<{ markdown: string } | null>(null);
 
   // Handover state
-  const [cameraCount, setCameraCount] = useState(3);
-  const [audioCount, setAudioCount] = useState(4);
+  const [cameraCount, setCameraCount] = useState(0);
+  const [audioCount, setAudioCount] = useState(0);
   const [prodNotes, setProdNotes] = useState('');
   const [missingNotes, setMissingNotes] = useState('');
   const [hasMissing, setHasMissing] = useState(false);
+  const [handoverBusy, setHandoverBusy] = useState(false);
 
-  // Media upload
+  // Media upload + drag & drop + NAS link
   const [uploadRole, setUploadRole] = useState('raw_camera');
   const [camSource, setCamSource] = useState('CAM-A');
-  const [uploading, setUploading] = useState(false);
+  const [uploadingText, setUploadingText] = useState('');
+  const [dragOver, setDragOver] = useState(false);
+  const [showLinkNas, setShowLinkNas] = useState(false);
+  const [nasRelPath, setNasRelPath] = useState('');
+  const [linkingNas, setLinkingNas] = useState(false);
 
   // Version submission
   const [verAssetId, setVerAssetId] = useState('');
@@ -74,12 +85,18 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
       setData(ws);
       setTeam(tm.users);
       const ho = ws.handover as Record<string, unknown> | null;
+      const wsMedia = (ws.media as Array<Record<string, unknown>>) || [];
       if (ho) {
-        setCameraCount(Number(ho.camera_count || 3));
-        setAudioCount(Number(ho.audio_track_count || 4));
+        setCameraCount(Number(ho.camera_count ?? 0));
+        setAudioCount(Number(ho.audio_track_count ?? 0));
         setProdNotes(String(ho.production_notes || ''));
         setMissingNotes(String(ho.missing_items_notes || ''));
         setHasMissing(ho.status === 'missing_items');
+      } else {
+        const detectedCams = wsMedia.filter((m) => m.asset_role === 'raw_camera' || m.asset_role === 'screen_recording').length;
+        const detectedAudio = wsMedia.filter((m) => m.asset_role === 'audio').length;
+        setCameraCount(detectedCams);
+        setAudioCount(detectedAudio);
       }
       const dels = (ws.deliverables as Array<Record<string, unknown>>) || [];
       const mainDel = dels.find((d) => d.deliverable_type === 'long_form') || dels[0];
@@ -107,6 +124,11 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
     if (initialTab) setTab(initialTab);
   }, [initialTab]);
 
+  function switchTab(nextTab: string) {
+    setTab(nextTab);
+    setErr('');
+  }
+
   if (!data) return <div className="p-6 text-sm text-slate-400">{err || 'Loading episode...'}</div>;
 
   const ep = data.episode as Record<string, unknown>;
@@ -128,7 +150,14 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
   const canEdit = hasRole(user, ['admin', 'producer', 'editor']);
   const mainDel = deliverables.find((d) => d.deliverable_type === 'long_form') || deliverables[0];
 
+  const hasVideo = media.some((m) => Boolean(m.width));
+  const handoverFiles = media.filter((m) =>
+    ['raw_camera', 'audio', 'screen_recording', 'graphics'].includes(String(m.asset_role))
+  );
+  const isHandoverVerified = handover?.status === 'verified';
+
   async function flash(text: string, tone: 'success' | 'tick' = 'success') {
+    setErr('');
     setMsg(text);
     playTone(tone);
     await load();
@@ -153,28 +182,87 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
 
   async function createNasFolders() {
     setErr('');
-    const res = await api<{ folders: string[] }>(`/api/episodes/${episodeId}/nas-folders`, { method: 'POST' });
-    await flash(`Created ${res.folders.length} NAS folders`);
+    try {
+      const res = await api<{ folders: string[] }>(`/api/episodes/${episodeId}/nas-folders`, { method: 'POST' });
+      await flash(`Created ${res.folders.length} episode folders on storage`);
+    } catch (ex) {
+      setErr(ex instanceof Error ? ex.message : 'Could not create folders');
+    }
   }
 
-  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
+  async function uploadFilesList(files: FileList | File[]) {
+    const arr = Array.from(files);
+    if (arr.length === 0) return;
     setErr('');
     try {
-      const fd = new FormData();
-      fd.append('episode_id', episodeId);
-      fd.append('asset_role', uploadRole);
-      fd.append('camera_source', camSource);
-      fd.append('file', file);
-      await api('/api/media/upload', { method: 'POST', body: fd, isFormData: true });
-      await flash(`Uploaded ${file.name}`);
+      for (let i = 0; i < arr.length; i++) {
+        const file = arr[i];
+        setUploadingText(arr.length > 1 ? `Uploading ${i + 1} of ${arr.length}: ${file.name}...` : `Uploading ${file.name}...`);
+        const fd = new FormData();
+        fd.append('episode_id', episodeId);
+        fd.append('asset_role', uploadRole);
+        if (camSource.trim()) fd.append('camera_source', camSource.trim());
+        fd.append('file', file);
+        await api('/api/media/upload', { method: 'POST', body: fd, isFormData: true });
+      }
+      await flash(arr.length === 1 ? `Uploaded & verified ${arr[0].name}` : `Uploaded & verified ${arr.length} files`);
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : 'Upload failed');
     } finally {
-      setUploading(false);
+      setUploadingText('');
+    }
+  }
+
+  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    if (e.target.files && e.target.files.length > 0) {
+      await uploadFilesList(e.target.files);
       e.target.value = '';
+    }
+  }
+
+  async function handleDrop(e: React.DragEvent) {
+    e.preventDefault();
+    setDragOver(false);
+    if (uploadingText) return;
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      await uploadFilesList(e.dataTransfer.files);
+    }
+  }
+
+  async function linkExistingNasFile(e: React.FormEvent) {
+    e.preventDefault();
+    if (!nasRelPath.trim()) return;
+    setLinkingNas(true);
+    setErr('');
+    try {
+      await api('/api/media/register', {
+        method: 'POST',
+        body: {
+          episode_id: episodeId,
+          relative_path: nasRelPath.trim(),
+          asset_role: uploadRole,
+          camera_source: camSource.trim() || undefined,
+          queue_proxy: uploadRole === 'raw_camera',
+        },
+      });
+      setNasRelPath('');
+      setShowLinkNas(false);
+      await flash('Linked & verified NAS file');
+    } catch (ex) {
+      setErr(ex instanceof Error ? ex.message : 'Could not find file at that NAS path');
+    } finally {
+      setLinkingNas(false);
+    }
+  }
+
+  async function unlinkMediaAsset(assetId: string, fileName: string) {
+    if (!window.confirm(`Remove "${fileName}" from this episode list? The original file on your NAS is never deleted.`)) return;
+    setErr('');
+    try {
+      await api(`/api/media/${assetId}`, { method: 'DELETE' });
+      await flash(`Removed "${fileName}" from episode list`, 'tick');
+    } catch (ex) {
+      setErr(ex instanceof Error ? ex.message : 'Could not remove file');
     }
   }
 
@@ -256,7 +344,8 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
     }
   }
 
-  async function saveHandover(confirm: boolean) {
+  async function saveHandoverNotes() {
+    setHandoverBusy(true);
     setErr('');
     try {
       await api(`/api/episodes/${episodeId}/handover`, {
@@ -267,22 +356,56 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
           production_notes: prodNotes,
           missing_items_notes: missingNotes,
           has_missing_items: hasMissing,
-          confirm_handover: confirm,
+          confirm_handover: false,
         },
       });
-      await flash(confirm ? 'Handover confirmed' : 'Draft saved');
+      await flash(hasMissing ? 'Missing footage flagged for Producer' : 'Handover notes saved', 'tick');
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : 'Handover update failed');
+      setErr(ex instanceof Error ? ex.message : 'Could not save notes');
+    } finally {
+      setHandoverBusy(false);
     }
   }
 
-  async function verifyHandover() {
+  // Single unified 1-click action: confirms handover AND verifies file integrity (SHA-256)
+  async function completeAndVerifyHandover() {
+    if (handoverFiles.length === 0) {
+      setErr('Upload or link at least one footage file on the right before completing handover.');
+      return;
+    }
+    setHandoverBusy(true);
+    setErr('');
+    try {
+      await api(`/api/episodes/${episodeId}/handover`, {
+        method: 'POST',
+        body: {
+          camera_count: Number(cameraCount),
+          audio_track_count: Number(audioCount),
+          production_notes: prodNotes,
+          missing_items_notes: '',
+          has_missing_items: false,
+          confirm_handover: true,
+        },
+      });
+      const res = await api<{ verifiedCount: number }>(`/api/episodes/${episodeId}/handover/verify`, { method: 'POST' });
+      await flash(`Handover complete — verified ${res.verifiedCount} file${res.verifiedCount === 1 ? '' : 's'} on storage`);
+    } catch (ex) {
+      setErr(ex instanceof Error ? ex.message : 'Verification failed');
+    } finally {
+      setHandoverBusy(false);
+    }
+  }
+
+  async function reverifyHandover() {
+    setHandoverBusy(true);
     setErr('');
     try {
       const res = await api<{ verifiedCount: number }>(`/api/episodes/${episodeId}/handover/verify`, { method: 'POST' });
-      await flash(`Verified ${res.verifiedCount} file(s) with SHA-256`);
+      await flash(`Re-verified ${res.verifiedCount} file${res.verifiedCount === 1 ? '' : 's'} with SHA-256`);
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : 'Verification failed');
+    } finally {
+      setHandoverBusy(false);
     }
   }
 
@@ -303,6 +426,10 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
   }
 
   async function triggerClipFactory() {
+    if (!hasVideo) {
+      setErr('Upload a video file first before generating clips.');
+      return;
+    }
     setErr('');
     try {
       await api(`/api/episodes/${episodeId}/generate-clips`, { method: 'POST', body: {} });
@@ -340,14 +467,24 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
                 {prettyStatus(ep.status as string)}
               </span>
             </div>
-            <div className="text-xs text-slate-400 mt-1">{ep.show_title as string} · {ep.season_title as string}</div>
+            <div className="text-xs text-slate-400 mt-1 flex items-center gap-2">
+              <span>{ep.show_title as string} · {ep.season_title as string}</span>
+              <span className="text-slate-600">·</span>
+              <span className="font-mono-tc text-slate-300">{progress.percent}% complete</span>
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
             {canEdit && (
               <button
                 onClick={triggerClipFactory}
-                className="px-3.5 py-2 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/30 text-violet-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                disabled={!hasVideo}
+                title={hasVideo ? 'Run Clip Factory on this episode' : 'Upload a video first to generate clips'}
+                className={`px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition ${
+                  hasVideo
+                    ? 'bg-violet-500/20 hover:bg-violet-500/30 border-violet-400/30 text-violet-200 cursor-pointer'
+                    : 'bg-white/[0.03] border-white/[0.07] text-slate-500 cursor-not-allowed'
+                }`}
               >
                 <Sparkles className="w-3.5 h-3.5" /> Generate Clips
               </button>
@@ -371,35 +508,59 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
         </div>
 
         {/* Clean 8-Step Interactive Progression Bar */}
-        <div className="mt-5 pt-4 border-t border-white/[0.07]">
+        <div className="mt-5 pt-4 border-t border-white/[0.07] space-y-2.5">
+          <div className="h-1.5 w-full rounded-full bg-[#080C15] overflow-hidden">
+            <div
+              className="h-full rounded-full transition-all duration-500"
+              style={{ width: `${progress.percent}%`, backgroundColor: ep.brand_color as string }}
+            />
+          </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
             {progress.stages.map((st, idx) => (
               <button
                 key={st.key}
-                onClick={() => setTab(st.tabTarget)}
+                onClick={() => switchTab(st.tabTarget)}
+                title={st.detail}
                 className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
                   st.state === 'completed'
-                    ? 'bg-emerald-500/12 border-emerald-500/30 text-emerald-200'
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
                     : st.state === 'active'
-                      ? 'bg-sky-500/15 border-sky-400/60 text-sky-100'
+                      ? 'bg-sky-500/15 border-sky-400/60 text-sky-100 shadow-[0_0_0_1px_rgba(56,189,248,0.18)]'
                       : st.state === 'blocked'
                         ? 'bg-rose-500/15 border-rose-500/40 text-rose-200'
-                        : 'bg-[#0B111E] border-white/[0.05] text-slate-500 hover:text-slate-300'
+                        : 'bg-[#0B111E] border-white/[0.05] text-slate-500 hover:text-slate-300 hover:border-white/10'
                 }`}
               >
-                <div className="flex items-center justify-between text-[10px] font-mono-tc opacity-80">
-                  <span>0{idx + 1}</span>
+                <div className="flex items-center justify-between text-[10px] font-mono-tc">
+                  <span className="opacity-75">0{idx + 1}</span>
                   {st.state === 'completed' && <CheckCircle2 className="w-3 h-3 text-emerald-400" />}
+                  {st.state === 'active' && (
+                    <span className="px-1.5 py-0.2 rounded bg-sky-400/20 text-sky-300 font-sans text-[9px] font-semibold">Next</span>
+                  )}
                 </div>
-                <div className="text-xs font-medium mt-0.5 truncate">{st.label}</div>
+                <div className="text-xs font-medium mt-1 truncate">{st.label}</div>
               </button>
             ))}
           </div>
         </div>
       </div>
 
-      {msg && <div className="px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-300">{msg}</div>}
-      {err && <div className="px-4 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300">{err}</div>}
+      {msg && (
+        <div className="px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-200 flex items-center justify-between gap-3">
+          <span>{msg}</span>
+          <button onClick={() => setMsg('')} className="text-emerald-300/80 hover:text-white cursor-pointer p-0.5" title="Dismiss">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+      {err && (
+        <div className="px-4 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-200 flex items-center justify-between gap-3">
+          <span>{err}</span>
+          <button onClick={() => setErr('')} className="text-rose-300/80 hover:text-white cursor-pointer p-0.5" title="Dismiss">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {aiBrief && (
         <div className="hud-card p-4 space-y-2.5">
@@ -423,7 +584,7 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
         {tabs.map((t) => (
           <button
             key={t.id}
-            onClick={() => setTab(t.id)}
+            onClick={() => switchTab(t.id)}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition ${
               tab === t.id ? 'bg-sky-500/20 text-sky-200' : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'
             }`}
@@ -521,87 +682,385 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
       {/* TAB: HANDOVER */}
       {tab === 'handover' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7 hud-card p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-base font-semibold text-white flex items-center gap-2">
-                <HardDrive className="w-4 h-4 text-sky-400" /> Footage Handover
-              </h2>
-              {handover && (
-                <span className={`px-2 py-0.5 rounded-md border text-[11px] ${statusColor(handover.status as string)}`}>
+          {/* Left: Handover Summary, Checklist & Single Primary Verification Action */}
+          <div className="lg:col-span-6 hud-card p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-base font-semibold text-white flex items-center gap-2">
+                  <HardDrive className="w-4 h-4 text-sky-400" /> Footage Handover
+                </h2>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Upload or link raw footage on the right, then complete handover in one click.
+                </p>
+              </div>
+              {handover ? (
+                <span className={`px-2.5 py-1 rounded-md border text-[11px] font-medium shrink-0 ${statusColor(handover.status as string)}`}>
                   {prettyStatus(handover.status as string)}
+                </span>
+              ) : (
+                <span className="px-2.5 py-1 rounded-md border border-white/10 bg-white/[0.04] text-[11px] text-slate-400 shrink-0">
+                  Not Started
                 </span>
               )}
             </div>
 
-            <div className="p-3 rounded-xl bg-[#0B111E] border border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-mono-tc text-slate-300 truncate">{ep.nas_folder_path as string}</span>
-              {canHandover && (
-                <button onClick={createNasFolders} className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 text-xs flex items-center gap-1.5 cursor-pointer">
-                  <FolderPlus className="w-3.5 h-3.5 text-sky-400" /> Create NAS Folders
+            {/* NAS Folder Location */}
+            <div className="p-3 rounded-xl bg-[#0B111E] border border-white/[0.06] flex items-center justify-between gap-2 text-xs">
+              <div className="min-w-0">
+                <div className="text-[10px] text-slate-500 mb-0.5">Storage Folder (auto-created on upload)</div>
+                <div className="font-mono-tc text-slate-300 truncate">{ep.nas_folder_path as string}</div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(String(ep.nas_folder_path || ''));
+                    setMsg('Copied NAS folder path');
+                    playTone('tick');
+                  }}
+                  className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-white/10 text-slate-300 cursor-pointer"
+                  title="Copy storage path"
+                >
+                  <ClipboardCopy className="w-3.5 h-3.5" />
                 </button>
+                {canHandover && (
+                  <button
+                    type="button"
+                    onClick={createNasFolders}
+                    className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/10 text-[11px] text-slate-300 flex items-center gap-1 cursor-pointer"
+                    title="Create standard 01-09 NAS subfolders now"
+                  >
+                    <FolderPlus className="w-3.5 h-3.5 text-sky-400" /> Init Folders
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Clean Stepper Counters */}
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block text-slate-400 mb-1.5">Camera Angles</label>
+                <div className="flex items-center rounded-lg bg-[#0B111E] border border-white/10 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setCameraCount((c) => Math.max(0, c - 1))}
+                    className="px-3 py-2 text-slate-400 hover:text-white hover:bg-white/[0.05] cursor-pointer transition"
+                    aria-label="Decrease camera angles"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <input
+                    type="number"
+                    min={0}
+                    value={cameraCount}
+                    onChange={(e) => setCameraCount(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full text-center py-2 bg-transparent font-mono-tc text-white focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setCameraCount((c) => c + 1)}
+                    className="px-3 py-2 text-slate-400 hover:text-white hover:bg-white/[0.05] cursor-pointer transition"
+                    aria-label="Increase camera angles"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1.5">Audio Tracks</label>
+                <div className="flex items-center rounded-lg bg-[#0B111E] border border-white/10 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setAudioCount((c) => Math.max(0, c - 1))}
+                    className="px-3 py-2 text-slate-400 hover:text-white hover:bg-white/[0.05] cursor-pointer transition"
+                    aria-label="Decrease audio tracks"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <input
+                    type="number"
+                    min={0}
+                    value={audioCount}
+                    onChange={(e) => setAudioCount(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full text-center py-2 bg-transparent font-mono-tc text-white focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setAudioCount((c) => c + 1)}
+                    className="px-3 py-2 text-slate-400 hover:text-white hover:bg-white/[0.05] cursor-pointer transition"
+                    aria-label="Increase audio tracks"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs text-slate-400 mb-1.5">Handover Notes <span className="text-slate-600">(optional)</span></label>
+              <textarea
+                rows={2}
+                value={prodNotes}
+                onChange={(e) => setProdNotes(e.target.value)}
+                placeholder="Mic sync notes, camera settings, retakes..."
+                className="w-full px-3 py-2.5 rounded-xl bg-[#0B111E] border border-white/10 text-xs focus:outline-none focus:border-sky-400/60"
+              />
+            </div>
+
+            {/* Sleek Custom Dark Toggle for Missing Footage */}
+            <div className="space-y-2">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={hasMissing}
+                onClick={() => setHasMissing((v) => !v)}
+                className={`w-full px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-left transition cursor-pointer ${
+                  hasMissing
+                    ? 'bg-amber-500/10 border-amber-400/40 text-amber-200'
+                    : 'bg-[#0B111E] border-white/[0.07] text-slate-300 hover:border-white/15'
+                }`}
+              >
+                <span className="flex items-center gap-2 text-xs font-medium">
+                  <AlertTriangle className={`w-3.5 h-3.5 ${hasMissing ? 'text-amber-400' : 'text-slate-500'}`} />
+                  Flag missing footage or audio
+                </span>
+                <span
+                  className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
+                    hasMissing ? 'bg-amber-400 justify-end' : 'bg-white/10 justify-start'
+                  }`}
+                >
+                  <span className={`w-4 h-4 rounded-full transition-transform ${hasMissing ? 'bg-[#070A12]' : 'bg-slate-400'}`} />
+                </span>
+              </button>
+
+              {hasMissing && (
+                <textarea
+                  rows={2}
+                  value={missingNotes}
+                  onChange={(e) => setMissingNotes(e.target.value)}
+                  placeholder="Describe which camera card or audio track is missing..."
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#0B111E] border border-amber-500/40 text-xs focus:outline-none focus:border-amber-400"
+                />
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div>
-                <label className="block text-slate-400 mb-1">Camera Angles</label>
-                <input type="number" min={0} value={cameraCount} onChange={(e) => setCameraCount(Number(e.target.value))} className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10" />
-              </div>
-              <div>
-                <label className="block text-slate-400 mb-1">Audio Tracks</label>
-                <input type="number" min={0} value={audioCount} onChange={(e) => setAudioCount(Number(e.target.value))} className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10" />
-              </div>
-            </div>
-
-            <textarea
-              rows={2}
-              value={prodNotes}
-              onChange={(e) => setProdNotes(e.target.value)}
-              placeholder="Camera & audio handover notes..."
-              className="w-full px-3 py-2 rounded-xl bg-[#0B111E] border border-white/10 text-xs"
-            />
-
-            <label className="flex items-center gap-2 text-xs text-amber-300">
-              <input type="checkbox" checked={hasMissing} onChange={(e) => setHasMissing(e.target.checked)} />
-              Missing footage or audio
-            </label>
-            {hasMissing && (
-              <textarea rows={2} value={missingNotes} onChange={(e) => setMissingNotes(e.target.value)} placeholder="What is missing?" className="w-full px-3 py-2 rounded-xl bg-[#0B111E] border border-rose-500/40 text-xs" />
-            )}
-
+            {/* Unified Clear Primary Action */}
             {canHandover && (
-              <div className="flex flex-wrap gap-2">
-                <button onClick={() => saveHandover(false)} className="px-3.5 py-2 rounded-lg bg-white/[0.06] hover:bg-white/10 text-xs cursor-pointer">Save Draft</button>
-                <button onClick={() => saveHandover(true)} className="px-3.5 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 text-[#070A12] font-semibold text-xs cursor-pointer">Confirm Handover</button>
-                <button onClick={verifyHandover} className="px-3.5 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-[#070A12] font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer">
-                  <ShieldCheck className="w-4 h-4" /> Verify Checksums
-                </button>
+              <div className="pt-1 space-y-2">
+                {isHandoverVerified && !hasMissing ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+                    <div className="flex items-center gap-2 text-xs text-emerald-200 font-medium">
+                      <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span>Handover verified · {handoverFiles.length} file{handoverFiles.length === 1 ? '' : 's'} checked</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={handoverBusy}
+                        onClick={saveHandoverNotes}
+                        className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 text-[11px] text-slate-200 cursor-pointer disabled:opacity-50"
+                      >
+                        Save Notes
+                      </button>
+                      <button
+                        type="button"
+                        disabled={handoverBusy}
+                        onClick={reverifyHandover}
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-[11px] text-emerald-200 font-medium cursor-pointer disabled:opacity-50"
+                      >
+                        Re-verify
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {hasMissing ? (
+                      <button
+                        type="button"
+                        disabled={handoverBusy}
+                        onClick={saveHandoverNotes}
+                        className="flex-1 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#070A12] font-semibold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <AlertTriangle className="w-4 h-4" />
+                        {handoverBusy ? 'Saving...' : 'Report Missing Footage'}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={handoverBusy || handoverFiles.length === 0}
+                        onClick={completeAndVerifyHandover}
+                        className={`flex-1 px-4 py-2.5 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition ${
+                          handoverFiles.length > 0
+                            ? 'bg-emerald-400 hover:bg-emerald-300 text-[#070A12] cursor-pointer'
+                            : 'bg-white/[0.05] text-slate-500 border border-white/[0.07] cursor-not-allowed'
+                        }`}
+                      >
+                        <ShieldCheck className="w-4 h-4" />
+                        {handoverBusy
+                          ? 'Verifying files...'
+                          : handoverFiles.length > 0
+                            ? `Complete & Verify Handover (${handoverFiles.length} ${handoverFiles.length === 1 ? 'file' : 'files'})`
+                            : 'Upload Footage First to Complete'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={handoverBusy}
+                      onClick={saveHandoverNotes}
+                      className="px-3.5 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 text-xs text-slate-200 cursor-pointer disabled:opacity-50"
+                    >
+                      Save Notes
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
 
-          <div className="lg:col-span-5 hud-card p-5 space-y-3">
-            <h2 className="font-display text-base font-semibold text-white">Upload Media</h2>
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
-              <Select
-                value={uploadRole}
-                onChange={setUploadRole}
-                className="w-full"
-                options={[
-                  { value: 'raw_camera', label: 'Raw Footage' },
-                  { value: 'audio', label: 'Audio' },
-                  { value: 'graphics', label: 'Graphics' },
-                  { value: 'master_export', label: 'Edit Cut / Export' },
-                  { value: 'thumbnail', label: 'Thumbnail' },
-                ]}
-              />
-              <input value={camSource} onChange={(e) => setCamSource(e.target.value)} placeholder="Source (e.g. CAM-A)" className="px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10" />
+          {/* Right: Drag-and-Drop Multi-File Upload + Inline Attached Files */}
+          <div className="lg:col-span-6 hud-card p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-base font-semibold text-white">Add Media</h2>
+              <span className="text-[11px] text-slate-400 font-mono-tc">
+                {media.length} file{media.length === 1 ? '' : 's'} attached
+              </span>
             </div>
-            <label className="block border border-dashed border-white/15 hover:border-sky-400/70 rounded-xl p-8 text-center cursor-pointer transition">
-              <input type="file" onChange={handleFileUpload} className="hidden" disabled={uploading} />
-              <Upload className="w-6 h-6 mx-auto text-sky-400 mb-2" />
-              <div className="text-xs font-medium text-white">{uploading ? 'Uploading & verifying...' : 'Choose file to upload'}</div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block text-slate-400 mb-1.5">File Type</label>
+                <Select
+                  value={uploadRole}
+                  onChange={setUploadRole}
+                  className="w-full"
+                  options={[
+                    { value: 'raw_camera', label: 'Raw Footage' },
+                    { value: 'audio', label: 'Audio' },
+                    { value: 'graphics', label: 'Graphics' },
+                    { value: 'master_export', label: 'Edit Cut / Export' },
+                    { value: 'thumbnail', label: 'Thumbnail' },
+                  ]}
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1.5">Camera / Source</label>
+                <input
+                  value={camSource}
+                  onChange={(e) => setCamSource(e.target.value)}
+                  placeholder="e.g. CAM-A, Wide, Lav-1"
+                  className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10 focus:outline-none focus:border-sky-400/60"
+                />
+              </div>
+            </div>
+
+            <label
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(true);
+              }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={handleDrop}
+              className={`block border-2 border-dashed rounded-xl p-7 text-center cursor-pointer transition ${
+                dragOver
+                  ? 'border-sky-400 bg-sky-500/10'
+                  : 'border-white/15 hover:border-sky-400/60 bg-[#0B111E]/60'
+              }`}
+            >
+              <input type="file" multiple onChange={handleFileUpload} className="hidden" disabled={Boolean(uploadingText)} />
+              <Upload className={`w-6 h-6 mx-auto mb-2 ${dragOver ? 'text-sky-300' : 'text-sky-400'}`} />
+              <div className="text-xs font-medium text-white">
+                {uploadingText || (dragOver ? 'Drop files here to upload' : 'Drop files here or click to browse')}
+              </div>
+              <div className="text-[11px] text-slate-500 mt-1">
+                Supports multiple video, audio, or graphics files · Auto-checked with SHA-256
+              </div>
             </label>
+
+            {/* Expandable option for huge files already copied to NAS */}
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => setShowLinkNas((v) => !v)}
+                className="text-[11px] text-sky-400 hover:text-sky-300 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <FolderSymlink className="w-3.5 h-3.5" />
+                {showLinkNas ? 'Hide NAS file link' : 'Already copied to NAS? Link existing file path'}
+              </button>
+              {showLinkNas && (
+                <form onSubmit={linkExistingNasFile} className="mt-2 flex gap-2 text-xs">
+                  <input
+                    value={nasRelPath}
+                    onChange={(e) => setNasRelPath(e.target.value)}
+                    placeholder={`${ep.nas_folder_path}/01 Raw Footage/CAM_A.mp4`}
+                    className="flex-1 px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10 font-mono-tc text-[11px] focus:outline-none focus:border-sky-400/60"
+                  />
+                  <button
+                    type="submit"
+                    disabled={linkingNas || !nasRelPath.trim()}
+                    className="px-3.5 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 text-[#070A12] font-semibold cursor-pointer disabled:opacity-50 shrink-0"
+                  >
+                    {linkingNas ? 'Linking...' : 'Link File'}
+                  </button>
+                </form>
+              )}
+            </div>
+
+            {/* Inline list of files attached to this episode */}
+            <div className="pt-2 border-t border-white/[0.07] space-y-2">
+              <div className="flex items-center justify-between text-[11px] text-slate-400">
+                <span>Attached Files</span>
+                {media.length > 0 && (
+                  <button type="button" onClick={() => switchTab('media')} className="text-sky-400 hover:underline cursor-pointer">
+                    Manage all ({media.length}) →
+                  </button>
+                )}
+              </div>
+              {media.length === 0 ? (
+                <div className="p-3.5 rounded-xl bg-[#0B111E] border border-white/[0.05] text-center text-[11px] text-slate-500">
+                  No files uploaded yet. Add footage above to unlock verification & Clip Factory.
+                </div>
+              ) : (
+                <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+                  {media.map((m) => (
+                    <div
+                      key={m.id as string}
+                      className="px-3 py-2 rounded-lg bg-[#0B111E] border border-white/[0.06] flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        {Boolean(m.width) ? (
+                          <FileVideo className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                        ) : (
+                          <FileAudio className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        )}
+                        <div className="min-w-0">
+                          <div className="font-medium text-white truncate">{m.file_name as string}</div>
+                          <div className="text-[10px] text-slate-400 font-mono-tc">
+                            {prettyStatus(m.asset_role as string)} · {formatBytes(m.file_size_bytes as number)}
+                            {m.width ? ` · ${m.width}×${m.height}` : ''}
+                            {m.camera_source ? ` · ${String(m.camera_source)}` : ''}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className={`px-1.5 py-0.5 rounded border text-[10px] ${statusColor(m.verification_status as string)}`}>
+                          {prettyStatus(m.verification_status as string)}
+                        </span>
+                        {canHandover && (
+                          <button
+                            type="button"
+                            onClick={() => unlinkMediaAsset(m.id as string, m.file_name as string)}
+                            className="p-1 text-slate-500 hover:text-rose-400 cursor-pointer"
+                            title="Remove from list (keeps file on disk)"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -610,7 +1069,16 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
       {tab === 'media' && (
         <div className="hud-card p-5">
           {media.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-400">No files indexed yet.</div>
+            <div className="py-10 text-center text-xs text-slate-400 space-y-2">
+              <div>No files indexed yet.</div>
+              <button
+                type="button"
+                onClick={() => switchTab('handover')}
+                className="px-3.5 py-1.5 rounded-lg bg-sky-500/20 text-sky-300 hover:bg-sky-500/30 text-xs font-medium cursor-pointer"
+              >
+                Go to Handover & Upload Media
+              </button>
+            </div>
           ) : (
             <table className="w-full text-xs">
               <thead>
@@ -656,6 +1124,15 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
                           className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-[11px] cursor-pointer"
                         >
                           Confirm Backup
+                        </button>
+                      )}
+                      {canHandover && (
+                        <button
+                          onClick={() => unlinkMediaAsset(m.id as string, m.file_name as string)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 align-middle cursor-pointer"
+                          title="Remove from episode list (keeps file on disk)"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       )}
                     </td>

@@ -564,11 +564,26 @@ export async function mediaRoutes(app: FastifyInstance) {
     };
 
     const safeName = path.basename(data.filename).replace(/[^a-zA-Z0-9._-]/g, '_');
-    const relFolder = path.join(ep.nas_folder_path || `Bang On/Episodes/${ep.code}`, roleFolderMap[assetRole] || '01 Raw Footage');
+    const relEpRoot = ep.nas_folder_path || `Bang On/Episodes/${ep.code}`;
+    const relFolder = path.join(relEpRoot, roleFolderMap[assetRole] || '01 Raw Footage');
     const relPath = path.join(relFolder, `${Date.now()}_${safeName}`);
     const stor = queryOne<{ id: string; root_path: string }>(`SELECT id, root_path FROM storage_locations ORDER BY created_at ASC LIMIT 1`);
     const rootPath = stor?.root_path || config.nasRootPath;
     const absPath = resolveSafeStoragePath(rootPath, relPath);
+
+    // Automatically ensure the episode NAS folder tree exists on first upload
+    const absEpRoot = resolveSafeStoragePath(rootPath, relEpRoot);
+    if (!fs.existsSync(absEpRoot)) {
+      const org = queryOne<{ nas_folder_template_json: string }>(
+        `SELECT nas_folder_template_json FROM organisations WHERE id = ?`,
+        req.authUser!.organisation_id
+      );
+      const templateFolders: string[] = JSON.parse(org?.nas_folder_template_json || '[]');
+      fs.mkdirSync(absEpRoot, { recursive: true });
+      for (const sub of templateFolders) {
+        fs.mkdirSync(resolveSafeStoragePath(absEpRoot, sub), { recursive: true });
+      }
+    }
     fs.mkdirSync(path.dirname(absPath), { recursive: true });
 
     await new Promise<void>((resolve, reject) => {

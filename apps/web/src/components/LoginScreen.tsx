@@ -50,12 +50,12 @@ export function LoginScreen({ onLoggedIn }: Props) {
       <div className="hud-card w-full max-w-md p-8 relative z-10 border-t-2 border-t-sky-400">
         <div className="flex flex-col items-center text-center mb-7">
           <img
-            src="/brand/bang-on-white.png"
+            src="/brand/bang-on-logo-dark.png"
             alt="Bang On Entertainment"
-            className="h-14 w-auto object-contain mb-3"
+            className="h-9 w-auto object-contain mb-3.5"
           />
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-sky-500/10 border border-sky-500/30 text-[11px] font-display uppercase tracking-widest text-sky-300">
-            <Tv className="w-3 h-3" /> Post-Production Command
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-500/10 border border-sky-500/30 text-[11px] font-medium text-sky-300">
+            <Tv className="w-3 h-3" /> Post-Production Studio
           </div>
         </div>
 

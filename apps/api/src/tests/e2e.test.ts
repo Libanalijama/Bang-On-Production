@@ -633,5 +633,19 @@ test('Bang On Post-Production — Full End-to-End Verification Suite (Tests 1–
     const ytStart = await req('GET', '/api/oauth/youtube/start', { token: producerToken });
     assert.equal(ytStart.status, 200);
     assert.ok(String(ytStart.json.authUrl).startsWith('https://accounts.google.com/o/oauth2/v2/auth'));
+
+    // 5. Safe media unlink removes DB row while preserving the physical NAS file on disk!
+    const extraPath = path.join(testNas, 'extra_unlink_test.mp4');
+    synthesizeRealMp4(extraPath, 3, 'Unlink Safety Test', 330);
+    const extraReg = await req('POST', '/api/media/register', {
+      token: cameraToken,
+      body: { episode_id: tgiqEpisodeId, relative_path: 'extra_unlink_test.mp4', asset_role: 'graphics' },
+    });
+    assert.equal(extraReg.status, 201);
+    const extraId = (extraReg.json.asset as Record<string, unknown>).id as string;
+    const delMedia = await req('DELETE', `/api/media/${extraId}`, { token: producerToken });
+    assert.equal(delMedia.status, 200);
+    assert.equal(delMedia.json.filePreservedOnDisk, true);
+    assert.ok(fs.existsSync(extraPath), 'Physical NAS file MUST NEVER be deleted when unlinking media asset');
   });
 });
