@@ -54,7 +54,8 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
 
   // Media upload + drag & drop + NAS link
   const [uploadRole, setUploadRole] = useState('raw_camera');
-  const [camSource, setCamSource] = useState('CAM-A');
+  const [camSource, setCamSource] = useState('');
+  const [customCamMode, setCustomCamMode] = useState(false);
   const [uploadingText, setUploadingText] = useState('');
   const [dragOver, setDragOver] = useState(false);
   const [showLinkNas, setShowLinkNas] = useState(false);
@@ -78,9 +79,12 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
   const [pkgKeywords, setPkgKeywords] = useState('');
   const [generatingSeo, setGeneratingSeo] = useState(false);
   const [seoGrounding, setSeoGrounding] = useState<{
-    source: 'video_transcript';
+    source: 'video_multimodal' | 'video_transcript';
     segmentCount: number;
     wordCount: number;
+    framesAnalyzed?: number;
+    visualSummary?: string | null;
+    youtubeBenchmarks?: Array<{ title: string; views: number; channel: string }>;
     videoFileName: string | null;
     durationSeconds: number;
     transcribedOnDemand: boolean;
@@ -305,9 +309,12 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
           hashtags: string[];
           keywords: string[];
           groundedIn?: {
-            source: 'video_transcript';
+            source: 'video_multimodal' | 'video_transcript';
             segmentCount: number;
             wordCount: number;
+            framesAnalyzed?: number;
+            visualSummary?: string | null;
+            youtubeBenchmarks?: Array<{ title: string; views: number; channel: string }>;
             videoFileName: string | null;
             durationSeconds: number;
             transcribedOnDemand: boolean;
@@ -325,8 +332,8 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
       playTone('success');
       setMsg(
         s.groundedIn
-          ? `SEO generated strictly from your video's speech (${s.groundedIn.wordCount.toLocaleString()} words analyzed) — review & save.`
-          : 'SEO generated from video transcript — review & save.'
+          ? `SEO generated after ${s.groundedIn.framesAnalyzed ? `watching ${s.groundedIn.framesAnalyzed} video frames, ` : ''}analyzing ${s.groundedIn.wordCount.toLocaleString()} spoken words${s.groundedIn.youtubeBenchmarks?.length ? `, and researching ${s.groundedIn.youtubeBenchmarks.length} top YouTube videos` : ''} — review & save.`
+          : 'SEO generated from video — review & save.'
       );
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : 'AI SEO generation failed');
@@ -957,12 +964,56 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
               </div>
               <div>
                 <label className="block text-[#A1A1A6] mb-1.5">Camera / source</label>
-                <input
-                  value={camSource}
-                  onChange={(e) => setCamSource(e.target.value)}
-                  placeholder="e.g. CAM-A, Wide, Lav-1"
-                  className="w-full h-9 px-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[13px] text-[#EDEDED] placeholder:text-[#606066] focus:outline-none focus:border-[rgba(237,237,237,0.28)]"
-                />
+                {!customCamMode ? (
+                  <Select
+                    value={camSource}
+                    onChange={(v) => {
+                      if (v === '__custom__') {
+                        setCustomCamMode(true);
+                        setCamSource('');
+                      } else {
+                        setCamSource(v);
+                      }
+                    }}
+                    placeholder="Choose..."
+                    className="w-full"
+                    options={[
+                      { value: '', label: 'Choose...' },
+                      { value: 'CAM-A', label: 'CAM-A (Main)' },
+                      { value: 'CAM-B', label: 'CAM-B (Second angle)' },
+                      { value: 'CAM-C', label: 'CAM-C (Third angle)' },
+                      { value: 'Wide', label: 'Wide / master shot' },
+                      { value: 'Close-Up', label: 'Close-up' },
+                      { value: 'Host', label: 'Host camera' },
+                      { value: 'Guest', label: 'Guest camera' },
+                      { value: 'Lav-1', label: 'Lav mic / audio' },
+                      { value: 'Screen', label: 'Screen recording' },
+                      { value: 'B-Roll', label: 'B-roll' },
+                      { value: '__custom__', label: 'Custom (write your own)...' },
+                    ]}
+                  />
+                ) : (
+                  <div className="flex gap-1.5">
+                    <input
+                      autoFocus
+                      value={camSource}
+                      onChange={(e) => setCamSource(e.target.value)}
+                      placeholder="Write camera or source name..."
+                      className="flex-1 h-9 px-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.14)] text-[13px] text-[#EDEDED] placeholder:text-[#606066] focus:outline-none focus:border-[rgba(237,237,237,0.28)]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCustomCamMode(false);
+                        setCamSource('');
+                      }}
+                      className="h-9 px-2.5 rounded-lg btn-secondary text-[12px] text-[#A1A1A6] hover:text-[#EDEDED] cursor-pointer shrink-0"
+                      title="Back to preset list"
+                    >
+                      <X className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1360,37 +1411,63 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
               <div>
                 <h2 className="text-[15px] font-medium text-[#EDEDED]">Title, description & SEO</h2>
                 <p className="text-[12px] text-[#85858B] mt-0.5">
-                  Reads your uploaded video transcript to write grounded titles, chapters, and tags
+                  Watches video frames, reads the transcript, and researches top YouTube titles for this topic
                 </p>
               </div>
               <button
                 type="button"
                 disabled={generatingSeo || !hasVideo}
-                title={hasVideo ? 'Transcribe video speech and write SEO strictly from what is spoken' : 'Upload a video first to generate video-grounded SEO'}
+                title={hasVideo ? 'Watch video frames, analyze speech, and research top YouTube titles' : 'Upload a video first to generate video-grounded SEO'}
                 onClick={generateAiSeo}
                 className="h-8 px-3.5 rounded-lg btn-primary text-[12px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
               >
                 <FileText className="w-3.5 h-3.5" strokeWidth={1.5} />
-                {generatingSeo ? 'Transcribing video...' : 'Generate SEO'}
+                {generatingSeo ? 'Watching & researching...' : 'Generate SEO'}
               </button>
             </div>
 
             {seoGrounding && (
-              <div className="px-3.5 py-2.5 rounded-lg border text-[12px] flex flex-wrap items-center justify-between gap-2 bg-[#4CC38A]/10 border-[#4CC38A]/25 text-[#EDEDED]">
-                <span>
-                  <span className="font-medium">Video transcript analyzed:</span> {seoGrounding.wordCount.toLocaleString()} spoken words across{' '}
-                  {seoGrounding.segmentCount} segments
-                  {seoGrounding.videoFileName ? ` (${seoGrounding.videoFileName})` : ''}
-                  {seoGrounding.transcribedOnDemand ? ' · Transcribed automatically' : ''}
-                </span>
-                {seoGrounding.detectedTopics.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {seoGrounding.detectedTopics.slice(0, 4).map((topic) => (
-                      <span key={topic} className="px-2 py-0.5 rounded bg-[#232325] border border-[rgba(237,237,237,0.08)] text-[11px] text-[#A1A1A6]">
-                        {topic}
-                      </span>
-                    ))}
+              <div className="px-3.5 py-3 rounded-lg border text-[12px] space-y-2 bg-[#4CC38A]/10 border-[#4CC38A]/25 text-[#EDEDED]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    <span className="font-medium">
+                      {seoGrounding.framesAnalyzed ? `Watched ${seoGrounding.framesAnalyzed} frames & analyzed ` : 'Video transcript analyzed: '}
+                    </span>
+                    {seoGrounding.wordCount.toLocaleString()} spoken words
+                    {seoGrounding.videoFileName ? ` (${seoGrounding.videoFileName})` : ''}
+                    {seoGrounding.transcribedOnDemand ? ' · Transcribed automatically' : ''}
+                  </span>
+                  {seoGrounding.detectedTopics.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {seoGrounding.detectedTopics.slice(0, 4).map((topic) => (
+                        <span key={topic} className="px-2 py-0.5 rounded bg-[#232325] border border-[rgba(237,237,237,0.08)] text-[11px] text-[#A1A1A6]">
+                          {topic}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {seoGrounding.visualSummary && (
+                  <div className="text-[11px] text-[#A1A1A6] leading-relaxed">
+                    <span className="text-[#EDEDED] font-medium">Seen in video:</span> {seoGrounding.visualSummary}
                   </div>
+                )}
+                {seoGrounding.youtubeBenchmarks && seoGrounding.youtubeBenchmarks.length > 0 && (
+                  <details className="text-[11px] text-[#A1A1A6]">
+                    <summary className="cursor-pointer hover:text-[#EDEDED]">
+                      Researched {seoGrounding.youtubeBenchmarks.length} top YouTube videos in this niche
+                    </summary>
+                    <ul className="mt-1.5 space-y-1 pl-3 border-l border-[rgba(237,237,237,0.12)]">
+                      {seoGrounding.youtubeBenchmarks.slice(0, 5).map((b, idx) => (
+                        <li key={idx} className="flex items-center justify-between gap-2">
+                          <span className="truncate text-[#EDEDED]">{b.title}</span>
+                          <span className="font-mono-tc text-[10px] text-[#85858B] shrink-0">
+                            {b.views >= 1_000_000 ? `${(b.views / 1_000_000).toFixed(1)}M` : `${Math.round(b.views / 1_000)}K`} views
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
                 )}
               </div>
             )}

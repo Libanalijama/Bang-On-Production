@@ -2,6 +2,16 @@
 
 All notable changes to the Bang On Post-Production Management Platform are documented here.
 
+## [0.9.0] — 2026-11-26
+
+### Multimodal Video-Watching AI SEO (Qwen2.5-VL + Live YouTube Research) & Flexible Camera/Source Picker
+- **Real Multimodal Video-Watching & YouTube-Researched SEO (`apps/api/src/lib/videoSeo.ts`, `apps/api/src/routes/integrations.ts`, `EpisodeWorkspacePage.tsx`):**
+  - Replaced rule-based regex title templates with a full local multimodal video-understanding pipeline powered by **`ggml-org/llama.cpp` (`llama-mtmd-cli`)** + **`Qwen2.5-VL-7B-Instruct` (`Q4_K_M` + `mmproj` on Apple Silicon Metal GPU)** and live YouTube competitor research via **`yt-dlp`**.
+  - When clicking **Generate SEO**, the engine extracts **8 keyframes across the full video arc** via FFmpeg so the AI literally *watches* the scenes/locations/people, combines them with the Whisper spoken transcript digest, benchmarks **live top-viewed YouTube titles** in the video's exact niche, and enforces strict JSON schema output for high-CTR titles, 3 distinct viral angles, a natural hook-first description, clean 2–5 word YouTube chapters, hashtags, and keywords.
+  - Displays what the AI visually saw (`Seen in video: ...`) and a collapsible list of the top YouTube videos researched directly inside `05 Packaging`.
+- **Flexible "Choose / Custom" Camera & Source Selector (`apps/web/src/pages/EpisodeWorkspacePage.tsx`):**
+  - Removed the pre-filled `CAM-A` default in `02 Footage` → `Upload raw footage`; replaced with a `Choose...` dropdown offering standard studio presets (`CAM-A`, `CAM-B`, `CAM-C`, `Wide`, `Close-up`, `Host`, `Guest`, `Lav mic / audio`, `Screen recording`, `B-roll`) plus a **`Custom (write your own)...`** inline input mode.
+
 ## [0.8.0] — 2026-11-26
 
 ### Strict Video-Only AI SEO, Auto Editor Task Sync, Open Pipeline UX & Editor Status Lock

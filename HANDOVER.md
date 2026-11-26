@@ -1,7 +1,7 @@
 # Handover — Current Project State
 
-**Last Updated:** 2026-11-26 (v0.8.0 — Strict Video-Only AI SEO + Fixed On-Demand Whisper Transcription, Automatic Editor Task Sync, Clear Open Pipeline Editing Flow, Editor Status Lock & Raw Media Downloads)
-**Current Stage:** Stages 1–7 + v0.8.0 Studio Workflow & Video-Only SEO Verified Passing (8/8 E2E Tests Green)
+**Last Updated:** 2026-11-26 (v0.9.0 — Multimodal Video-Watching AI SEO via `ggml-org/llama.cpp` + `Qwen2.5-VL-7B-Instruct` on Apple Metal + Live `yt-dlp` YouTube Research, Choose/Custom Camera Source Picker & GitHub Remote Sync)
+**Current Stage:** Stages 1–7 + v0.9.0 Multimodal Vision SEO & Full Studio Verified Passing (8/8 E2E Tests Green)
 
 ## What Is Built & Verified Working
 1. **Backend API (`apps/api`):**
