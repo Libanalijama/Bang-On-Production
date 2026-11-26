@@ -37,6 +37,8 @@ const SEO_STOPWORDS = new Set([
   'any', 'can', 'did', 'does', 'doing', 'done', 'let', 'lets', 'see', 'seen', 'saw', 'put', 'set', 'use', 'used', 'using',
   'once', 'each', 'both', 'else', 'long', 'term', 'video', 'today', 'point', 'part', 'area', 'sense', 'state', 'number',
   'place', 'instead', 'without', 'within', 'across', 'alongside', 'toward', 'towards', 'either', 'neither', 'whether',
+  'might', 'must', 'may', 'shall', 'include', 'includes', 'including', 'included', 'based', 'around', 'using', 'makes',
+  'comes', 'goes', 'keeps', 'seems', 'looks', 'means', 'gives', 'takes', 'shows', 'helps', 'needs', 'wants', 'asks',
 ]);
 
 // Words that make awkward bigram fragments when paired with nouns (e.g. "Sequence Creates", "Defined Priority", "Feels Strained")
@@ -379,15 +381,19 @@ function analyzeTranscriptForSeo(segments: TranscriptSeg[], totalDurationSec: nu
   const coreQuestion = openingQuestions[0]?.text || rankedAll.find((s) => s.isQuestion && s.text.length <= 72)?.text || '';
   const coreThesis = openingThesis[0]?.text || rankedAll.find((s) => !s.isQuestion)?.text || cleanedSegs[0]?.clean || '';
 
-  // Pick 3 distinct, complete, high-insight takeaways spaced cleanly across the video
+  // Pick 3 distinct, meaty, declarative takeaways spaced cleanly across the video (prefer statements over rhetorical questions)
+  const declarativeRanked = [...timedSentences]
+    .filter((s) => !s.isQuestion && s.text.split(/\s+/).length >= 8)
+    .sort((a, b) => b.score - a.score);
+  const takeawayPool = declarativeRanked.length >= 3 ? declarativeRanked : rankedAll;
   const takeaways: string[] = [];
   const usedTimes: number[] = [];
-  for (const s of rankedAll) {
+  for (const s of takeawayPool) {
     if (takeaways.length >= 3) break;
     if (s.text === coreQuestion || s.text === coreThesis) continue;
     if (s.text.split(/\s+/).length < 6) continue;
     if (usedTimes.some((t) => Math.abs(t - s.start) < Math.max(12, effectiveDur / 5.5))) continue;
-    takeaways.push(truncateClean(s.text, 145));
+    takeaways.push(truncateClean(s.text, 150));
     usedTimes.push(s.start);
   }
 
@@ -607,17 +613,17 @@ Return strictly JSON with keys:
     const primary_title = appendBrandClean(basePrimary, ctx.showTitle, ctx.showShort, showMatchesVideo, 70);
 
     const altCandidates = [
-      t2 ? `${t1} vs ${t2}: How to Focus on What Matters Most` : `What Nobody Tells You About ${t1}`,
+      t2 ? `${t1} & ${t2}: What Actually Moves the Needle` : `What Nobody Tells You About ${t1}`,
       t2 && t3
-        ? `How ${t1} and ${t2} Fix ${t3}`
+        ? `How to Balance ${t1}, ${t2} & ${t3}`
         : cleanQ && cleanQ !== basePrimary
           ? cleanQ
-          : `${t1} Explained: The Real Strategy`,
+          : `${t1} Explained: The Real Breakdown`,
       analysis.coreThesis && analysis.coreThesis.length <= 72
         ? titleCasePhrase(truncateClean(analysis.coreThesis.replace(/[.!?]+$/, ''), 68))
         : t2
           ? `Why Most People Get ${t1} & ${t2} Wrong`
-          : `Mastering ${t1}: Step-by-Step Breakdown`,
+          : `Mastering ${t1}: Full Breakdown`,
     ];
     const alt_titles = Array.from(
       new Set(altCandidates.map((c) => appendBrandClean(c, ctx.showTitle, ctx.showShort, showMatchesVideo, 70)))
