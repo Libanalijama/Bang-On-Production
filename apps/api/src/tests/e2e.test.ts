@@ -690,5 +690,50 @@ test('Bang On Post-Production — Full End-to-End Verification Suite (Tests 1–
       const afterDel = await req('GET', `/api/clips?episodeId=${tgiqEpisodeId}`, { token: producerToken });
       assert.ok(!(afterDel.json.clips as Array<{ id: string }>).some((c) => c.id === tgiqClipList[0].id));
     }
+
+    // 9. v0.6.0: Transcript-Grounded AI SEO extracts real spoken topics, takeaways & video-length chapters!
+    const trId = 'tr-seo-grounding-test';
+    runSql(
+      `INSERT INTO transcripts (id, episode_id, media_asset_id, engine, language, full_text)
+       VALUES (?, ?, ?, 'whisper_metal_test', 'en', ?)`,
+      trId,
+      tgiqEpisodeId,
+      tgiqRawAssetId,
+      'Why does Kampala street food taste so incredible when exploring Uganda? Today we visited Nakasero Market and tried Rolex chapati with fresh mangoes. The real surprise in Kampala was seeing the rooftop football pitches at sunset.'
+    );
+    const sampleSegs: Array<[number, number, string]> = [
+      [0.0, 22.0, 'Why does Kampala street food taste so incredible when exploring Uganda?'],
+      [25.0, 68.0, 'Today we visited Nakasero Market and tried Rolex chapati with fresh mangoes and grilled tilapia.'],
+      [75.0, 145.0, 'The real surprise in Kampala was seeing the rooftop football pitches at sunset with local players.'],
+    ];
+    sampleSegs.forEach(([s0, s1, txt], idx) => {
+      runSql(
+        `INSERT INTO transcript_segments (id, transcript_id, segment_index, start_seconds, end_seconds, text, words_json)
+         VALUES (?, ?, ?, ?, ?, ?, '[]')`,
+        `ts-seo-${idx}`,
+        trId,
+        idx,
+        s0,
+        s1,
+        txt
+      );
+    });
+    const groundedSeo = await req('POST', `/api/deliverables/${tgiqLongFormDelId}/packaging/ai-generate`, { token: producerToken });
+    assert.equal(groundedSeo.status, 200);
+    const gs = groundedSeo.json.suggestion as {
+      primary_title: string;
+      description: string;
+      keywords: string[];
+      hashtags: string[];
+      groundedIn: { source: string; segmentCount: number; wordCount: number; detectedTopics: string[] };
+    };
+    assert.equal(gs.groundedIn.source, 'video_transcript');
+    assert.equal(gs.groundedIn.segmentCount, 3);
+    assert.ok(gs.groundedIn.wordCount >= 25);
+    assert.ok(
+      gs.description.toLowerCase().includes('kampala') || gs.keywords.some((k) => k.toLowerCase().includes('kampala')),
+      'SEO must reflect actual spoken words from the transcript (Kampala/Uganda/Nakasero)'
+    );
+    assert.ok(!gs.description.includes('35:00'), 'Chapters must never fabricate timestamps beyond real video length');
   });
 });

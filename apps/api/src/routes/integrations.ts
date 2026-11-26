@@ -1,12 +1,331 @@
+import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { queryAll, queryOne, runSql, withTransaction } from '../db/connection.js';
 import { hasAnyRole, requireAuth, requireRoles, resolveSafeStoragePath } from '../lib/auth.js';
 import { broadcastEvent, logActivity } from '../lib/events.js';
 import { config } from '../config.js';
+
+const execFileAsync = promisify(execFile);
+
+interface TranscriptSeg {
+  start_seconds: number;
+  end_seconds: number;
+  text: string;
+}
+
+const SEO_STOPWORDS = new Set([
+  'the', 'and', 'that', 'this', 'with', 'from', 'have', 'has', 'had', 'were', 'was', 'are', 'is', 'be', 'been', 'being',
+  'for', 'not', 'but', 'what', 'when', 'where', 'who', 'why', 'how', 'which', 'their', 'them', 'they', 'there', 'here',
+  'you', 'your', 'youre', 'yours', 'yourself', 'we', 'our', 'ours', 'us', 'me', 'my', 'mine', 'his', 'her', 'hers', 'its',
+  'about', 'into', 'over', 'under', 'after', 'before', 'between', 'through', 'during', 'above', 'below', 'then', 'than',
+  'just', 'like', 'really', 'very', 'actually', 'basically', 'literally', 'probably', 'maybe', 'kind', 'sort', 'stuff',
+  'thing', 'things', 'something', 'anything', 'everything', 'nothing', 'someone', 'everyone', 'people', 'person', 'guys',
+  'going', 'gonna', 'wanna', 'gotta', 'want', 'need', 'know', 'think', 'thought', 'feel', 'make', 'made', 'take', 'took',
+  'come', 'came', 'look', 'looking', 'give', 'gave', 'getting', 'gets', 'got', 'get', 'say', 'said', 'saying', 'tell',
+  'told', 'talk', 'talking', 'mean', 'means', 'yeah', 'yes', 'okay', 'well', 'right', 'now', 'still', 'also', 'even',
+  'more', 'most', 'some', 'many', 'much', 'very', 'only', 'other', 'another', 'such', 'same', 'good', 'great', 'best',
+  'first', 'last', 'next', 'back', 'down', 'out', 'off', 'away', 'around', 'because', 'since', 'while', 'though', 'would',
+  'could', 'should', 'will', 'cant', 'dont', 'doesnt', 'didnt', 'wont', 'isnt', 'arent', 'wasnt', 'werent', 'thats', 'heres',
+  'theres', 'theyre', 'were', 'ive', 'youve', 'weve', 'id', 'youd', 'hed', 'shed', 'one', 'two', 'three', 'four', 'five',
+  'time', 'times', 'day', 'days', 'way', 'ways', 'lot', 'lots', 'bit', 'little', 'big', 'new', 'old', 'own', 'every', 'all',
+  'any', 'can', 'did', 'does', 'doing', 'done', 'let', 'lets', 'see', 'seen', 'saw', 'put', 'set', 'use', 'used', 'using',
+]);
+
+function fmtChapterTime(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+function titleCasePhrase(s: string): string {
+  const minor = new Set(['a', 'an', 'the', 'and', 'or', 'of', 'in', 'on', 'to', 'for', 'at', 'by', 'with', 'as', 'vs']);
+  return s
+    .trim()
+    .split(/\s+/)
+    .map((w, idx) => {
+      const clean = w.toLowerCase();
+      if (idx > 0 && minor.has(clean)) return clean;
+      if (w.length <= 4 && w === w.toUpperCase() && /[A-Z]/.test(w)) return w; // Keep acronyms like UK, AI, ROI
+      return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+    })
+    .join(' ');
+}
+
+function cleanSpokenLine(raw: string): string {
+  return raw
+    .replace(/\[[^\]]*\]/g, '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/^(so|um+|uh+|yeah|well|okay|ok|like|and|but|right)\s*,?\s*/i, '')
+    .trim();
+}
+
+function findLocalWhisperBinAndModel(): { bin: string; model: string } | null {
+  const binCandidates = ['/opt/homebrew/bin/whisper-cli', '/usr/local/bin/whisper-cli', 'whisper-cli'];
+  let bin = '';
+  for (const c of binCandidates) {
+    if (c === 'whisper-cli' || fs.existsSync(c)) {
+      bin = c;
+      break;
+    }
+  }
+  if (!bin) return null;
+
+  const modelDir = path.join(os.homedir(), '.bangon-postprod-runtime', 'models');
+  const modelCandidates = [
+    config.whisperModelPath,
+    path.join(modelDir, 'ggml-base.en.bin'),
+    path.join(modelDir, 'ggml-small.en.bin'),
+    path.join(modelDir, 'ggml-tiny.en.bin'),
+  ].filter(Boolean);
+
+  for (const m of modelCandidates) {
+    if (m && fs.existsSync(m)) return { bin, model: m };
+  }
+  return null;
+}
+
+async function transcribeEpisodeVideoOnDemand(
+  episodeId: string,
+  videoAsset: { id: string; file_name: string; relative_path: string; duration_seconds: number | null }
+): Promise<TranscriptSeg[]> {
+  if (config.aiProvider === 'offline_heuristic' && process.env.NODE_TEST_CONTEXT) {
+    return [];
+  }
+  const whisper = findLocalWhisperBinAndModel();
+  if (!whisper) return [];
+
+  let absPath = '';
+  try {
+    const stor = queryOne<{ root_path: string }>(`SELECT root_path FROM storage_locations WHERE is_primary = 1 LIMIT 1`);
+    const root = stor?.root_path || config.nasRootPath;
+    absPath = path.isAbsolute(videoAsset.relative_path)
+      ? videoAsset.relative_path
+      : resolveSafeStoragePath(root, videoAsset.relative_path);
+  } catch {
+    return [];
+  }
+  if (!absPath || !fs.existsSync(absPath)) return [];
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bangon-seo-whisper-'));
+  try {
+    const wavPath = path.join(tmpDir, 'audio.wav');
+    const outPrefix = path.join(tmpDir, 'transcript');
+
+    // Extract 16kHz mono PCM audio (cap at 20 min for snappy SEO generation)
+    await execFileAsync(
+      'ffmpeg',
+      ['-y', '-hide_banner', '-loglevel', 'error', '-i', absPath, '-t', '1200', '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', wavPath],
+      { timeout: 45000 }
+    );
+    if (!fs.existsSync(wavPath) || fs.statSync(wavPath).size < 8000) return [];
+
+    // Run local Whisper Metal GPU transcription
+    await execFileAsync(
+      whisper.bin,
+      ['-m', whisper.model, '-f', wavPath, '-l', config.whisperLanguage || 'en', '-oj', '-of', outPrefix, '-t', '4'],
+      { timeout: 90000 }
+    );
+
+    const jsonPath = `${outPrefix}.json`;
+    if (!fs.existsSync(jsonPath)) return [];
+    const parsed = JSON.parse(fs.readFileSync(jsonPath, 'utf8')) as {
+      transcription?: Array<{ offsets?: { from?: number; to?: number }; text?: string }>;
+    };
+
+    const rawItems = parsed.transcription || [];
+    const segments: TranscriptSeg[] = [];
+    for (const item of rawItems) {
+      const txt = String(item.text || '')
+        .replace(/\[[^\]]*\]/g, '')
+        .replace(/\([^)]*\)/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!txt || txt.length < 3 || !/[a-zA-Z]{2}/.test(txt)) continue;
+      const s0 = Number(((item.offsets?.from || 0) / 1000).toFixed(2));
+      const s1 = Number(Math.max(s0 + 0.3, (item.offsets?.to || 0) / 1000).toFixed(2));
+      segments.push({ start_seconds: s0, end_seconds: s1, text: txt });
+    }
+
+    if (segments.length > 0) {
+      const fullText = segments.map((s) => s.text).join(' ');
+      const transcriptId = `tr-${crypto.randomUUID().slice(0, 8)}`;
+      withTransaction(() => {
+        runSql(
+          `INSERT INTO transcripts (id, episode_id, media_asset_id, engine, language, full_text) VALUES (?, ?, ?, ?, ?, ?)`,
+          transcriptId,
+          episodeId,
+          videoAsset.id,
+          `whisper_metal_seo:${path.basename(whisper.model)}`,
+          config.whisperLanguage || 'en',
+          fullText
+        );
+        for (let i = 0; i < segments.length; i++) {
+          const seg = segments[i];
+          runSql(
+            `INSERT INTO transcript_segments (id, transcript_id, segment_index, start_seconds, end_seconds, text, words_json)
+             VALUES (?, ?, ?, ?, ?, ?, '[]')`,
+            `ts-${crypto.randomUUID().slice(0, 8)}`,
+            transcriptId,
+            i,
+            seg.start_seconds,
+            seg.end_seconds,
+            seg.text
+          );
+        }
+      });
+    }
+
+    return segments;
+  } catch {
+    return [];
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+function analyzeTranscriptForSeo(segments: TranscriptSeg[], totalDurationSec: number) {
+  const cleanedSegs = segments
+    .map((s) => ({ ...s, clean: cleanSpokenLine(s.text) }))
+    .filter((s) => s.clean.length >= 4);
+
+  const fullText = cleanedSegs.map((s) => s.clean).join(' ');
+  const allTokens = fullText.match(/[A-Za-z][A-Za-z0-9'-]{2,}/g) || [];
+  const wordCount = allTokens.length;
+
+  // 1. Extract real spoken keywords & multi-word phrases (TF + Proper Noun boost!)
+  const wordScores = new Map<string, { score: number; display: string }>();
+  const phraseScores = new Map<string, { score: number; display: string }>();
+
+  for (let i = 0; i < allTokens.length; i++) {
+    const raw = allTokens[i].replace(/^'+|'+$/g, '');
+    const low = raw.toLowerCase();
+    if (low.length < 3 || SEO_STOPWORDS.has(low)) continue;
+    const isProper = /^[A-Z][a-z]{2,}/.test(raw) || (/^[A-Z]{2,5}$/.test(raw) && raw !== 'THE');
+    const prev = wordScores.get(low) || { score: 0, display: isProper ? raw : low };
+    prev.score += isProper ? 2.4 : 1.0;
+    if (isProper) prev.display = raw;
+    wordScores.set(low, prev);
+
+    // Bigram phrases from consecutive meaningful words
+    if (i + 1 < allTokens.length) {
+      const raw2 = allTokens[i + 1].replace(/^'+|'+$/g, '');
+      const low2 = raw2.toLowerCase();
+      if (low2.length >= 3 && !SEO_STOPWORDS.has(low2)) {
+        const key = `${low} ${low2}`;
+        const pPrev = phraseScores.get(key) || { score: 0, display: `${raw} ${raw2}` };
+        pPrev.score += 2.2;
+        phraseScores.set(key, pPrev);
+      }
+    }
+  }
+
+  const topPhrases = [...phraseScores.values()]
+    .filter((p) => p.score >= 4.0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 6)
+    .map((p) => titleCasePhrase(p.display));
+
+  const topWords = [...wordScores.values()]
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 12)
+    .map((w) => (w.display[0] === w.display[0].toUpperCase() ? w.display : w.display.toLowerCase()));
+
+  const topTopicTerms = [...new Set([...topPhrases, ...topWords.map(titleCasePhrase)])].slice(0, 8);
+
+  // 2. Score spoken sentences for Hook / Thesis / Key Takeaways
+  const sentences: Array<{ start: number; text: string; score: number }> = [];
+  for (const seg of cleanedSegs) {
+    const parts = seg.clean.split(/(?<=[.!?])\s+/).map(cleanSpokenLine).filter((p) => p.split(/\s+/).length >= 5);
+    for (const p of parts) {
+      let sc = 40;
+      const wc = p.split(/\s+/).length;
+      if (wc >= 6 && wc <= 18) sc += 14;
+      if (/\?/.test(p)) sc += 12;
+      if (/\b(why|secret|mistake|truth|never|always|actually|reason|problem|solution|real|money|revenue|growth|biggest|best|worst|how to)\b/i.test(p)) {
+        sc += 18;
+      }
+      if (/\d/.test(p)) sc += 8;
+      // Bonus for mentioning top real topics
+      const lower = p.toLowerCase();
+      for (const kw of topWords.slice(0, 6)) {
+        if (lower.includes(kw.toLowerCase())) sc += 7;
+      }
+      sentences.push({ start: seg.start_seconds, text: p, score: sc });
+    }
+  }
+
+  sentences.sort((a, b) => b.score - a.score);
+  const bestHookSentence = sentences[0]?.text || cleanedSegs[0]?.clean || '';
+
+  // Pick up to 3 distinct key takeaways from across the video (spaced apart in time)
+  const takeaways: string[] = [];
+  const usedTimes: number[] = [];
+  for (const s of sentences) {
+    if (takeaways.length >= 3) break;
+    if (usedTimes.some((t) => Math.abs(t - s.start) < Math.max(8, totalDurationSec / 6))) continue;
+    const trimmed = s.text.length > 130 ? `${s.text.slice(0, 127).replace(/\s+\S*$/, '')}...` : s.text;
+    takeaways.push(trimmed);
+    usedTimes.push(s.start);
+  }
+
+  // 3. Build REAL timestamped YouTube chapters grounded strictly inside actual video duration!
+  const effectiveDur = Math.max(
+    totalDurationSec || 0,
+    cleanedSegs.length > 0 ? cleanedSegs[cleanedSegs.length - 1].end_seconds : 0
+  );
+  const chapterCount = effectiveDur < 90 ? 3 : effectiveDur < 420 ? 4 : effectiveDur < 1200 ? 5 : 6;
+  const chapters: Array<{ time: string; label: string }> = [];
+
+  if (cleanedSegs.length > 0 && effectiveDur > 10) {
+    const sliceLen = effectiveDur / chapterCount;
+    for (let ci = 0; ci < chapterCount; ci++) {
+      const winStart = ci === 0 ? 0 : Math.floor(ci * sliceLen);
+      const winEnd = (ci + 1) * sliceLen;
+      const inSlice = cleanedSegs.filter((s) => s.start_seconds >= winStart - 2 && s.start_seconds < winEnd);
+      const firstSeg = inSlice[0];
+      const chapterStart = ci === 0 ? 0 : Math.round(firstSeg ? firstSeg.start_seconds : winStart);
+
+      // Pick the punchiest phrase/line inside this exact video slice
+      let label = ci === 0 ? 'Intro & Opening Hook' : ci === chapterCount - 1 ? 'Key Takeaway & Outro' : `Part ${ci + 1}`;
+      if (inSlice.length > 0) {
+        const bestInSlice = [...inSlice].sort((a, b) => b.clean.length - a.clean.length)[0];
+        const words = bestInSlice.clean
+          .replace(/[.!?,;:]+/g, '')
+          .split(/\s+/)
+          .filter(Boolean);
+        const snippet = words.slice(0, 7).join(' ');
+        if (snippet.length >= 8) {
+          label = titleCasePhrase(snippet.length > 48 ? snippet.slice(0, 48).replace(/\s+\S*$/, '') : snippet);
+        }
+      }
+      if (chapters.some((ch) => ch.time === fmtChapterTime(chapterStart))) continue;
+      chapters.push({ time: fmtChapterTime(chapterStart), label });
+    }
+  }
+
+  return {
+    wordCount,
+    segmentCount: cleanedSegs.length,
+    effectiveDur,
+    topPhrases,
+    topWords,
+    topTopicTerms,
+    bestHookSentence,
+    takeaways,
+    chapters,
+    fullText,
+  };
+}
 
 interface OAuthAppConfig {
   youtube?: { clientId?: string; clientSecret?: string; redirectUri?: string };
@@ -30,7 +349,7 @@ function saveOrgSettings(orgId: string, patch: Record<string, unknown>) {
   return next;
 }
 
-// Optional LLM call (Anthropic / OpenAI / Gemini / OpenRouter / local llama.cpp) with tailored offline show-aware fallback
+// Optional LLM call (Anthropic / OpenAI / Gemini / OpenRouter / local llama.cpp) with REAL transcript-driven local SEO engine!
 async function generateSeoPack(ctx: {
   showTitle: string;
   showShort: string;
@@ -38,7 +357,10 @@ async function generateSeoPack(ctx: {
   episodeCode: string;
   episodeTitle: string;
   instructions: string;
-  transcriptSnippet: string;
+  segments: TranscriptSeg[];
+  videoDurationSeconds: number;
+  videoFileName: string | null;
+  transcribedOnDemand: boolean;
   deliverableType: string;
 }): Promise<{
   primary_title: string;
@@ -47,14 +369,48 @@ async function generateSeoPack(ctx: {
   hashtags: string[];
   keywords: string[];
   provider: string;
+  groundedIn: {
+    source: 'video_transcript' | 'episode_notes';
+    segmentCount: number;
+    wordCount: number;
+    videoFileName: string | null;
+    durationSeconds: number;
+    transcribedOnDemand: boolean;
+    detectedTopics: string[];
+  };
 }> {
-  const prompt = `Generate YouTube & social SEO metadata JSON for Bang On Entertainment.
+  const analysis = analyzeTranscriptForSeo(ctx.segments, ctx.videoDurationSeconds);
+  const hasRealTranscript = analysis.wordCount >= 12;
+  const timestampedExcerpt = ctx.segments
+    .slice(0, 120)
+    .map((s) => `[${fmtChapterTime(s.start_seconds)}] ${s.text}`)
+    .join('\n')
+    .slice(0, 7500);
+
+  const prompt = `Generate YouTube & social SEO metadata JSON for Bang On Entertainment based strictly on the ACTUAL video content below.
 Show: ${ctx.showTitle} (${ctx.showFormat})
 Episode: ${ctx.episodeCode} - ${ctx.episodeTitle}
 Deliverable: ${ctx.deliverableType}
 Notes: ${ctx.instructions}
-Transcript excerpt: ${ctx.transcriptSnippet.slice(0, 1200)}
-Return strictly JSON with keys: primary_title (punchy <68 chars), alt_titles (array of 3 strong alternatives), description (engaging 2-3 short paragraphs + chapter stub + subscribe CTA), hashtags (array of 6-8 strings starting with #), keywords (array of 8-12 SEO phrases).`;
+Actual video transcript (${analysis.wordCount} words, ${fmtChapterTime(analysis.effectiveDur)} total):
+${timestampedExcerpt || '(No speech detected in video)'}
+
+Return strictly JSON with keys:
+- primary_title (punchy, honest to what is actually discussed, <68 chars)
+- alt_titles (array of 3 strong alternatives based on real moments in the video)
+- description (engaging 2-3 short paragraphs summarizing what actually happens in the video + real timestamped Chapters within ${fmtChapterTime(analysis.effectiveDur)} + subscribe CTA)
+- hashtags (array of 6-8 strings starting with # relevant to the actual topics discussed)
+- keywords (array of 8-12 SEO search phrases matching what viewers would search for this exact video).`;
+
+  const groundedIn = {
+    source: (hasRealTranscript ? 'video_transcript' : 'episode_notes') as 'video_transcript' | 'episode_notes',
+    segmentCount: analysis.segmentCount,
+    wordCount: analysis.wordCount,
+    videoFileName: ctx.videoFileName,
+    durationSeconds: Math.round(analysis.effectiveDur),
+    transcribedOnDemand: ctx.transcribedOnDemand,
+    detectedTopics: analysis.topTopicTerms.slice(0, 6),
+  };
 
   // Try live configured LLM provider if user has explicitly set AI_API_KEY or local_llama
   try {
@@ -67,12 +423,12 @@ Return strictly JSON with keys: primary_title (punchy <68 chars), alt_titles (ar
           messages: [{ role: 'user', content: prompt }],
           response_format: { type: 'json_object' },
         }),
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(20000),
       });
       if (r.ok) {
         const d = (await r.json()) as { choices?: Array<{ message?: { content?: string } }> };
         const parsed = JSON.parse(d.choices?.[0]?.message?.content || '{}');
-        if (parsed.primary_title) return { ...parsed, provider: 'local_llama' };
+        if (parsed.primary_title) return { ...parsed, provider: 'local_llama', groundedIn };
       }
     } else if (config.aiApiKey && (config.aiProvider === 'openai' || config.aiProvider === 'openrouter')) {
       const url =
@@ -87,32 +443,115 @@ Return strictly JSON with keys: primary_title (punchy <68 chars), alt_titles (ar
           messages: [{ role: 'user', content: prompt }],
           response_format: { type: 'json_object' },
         }),
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(25000),
       });
       if (r.ok) {
         const d = (await r.json()) as { choices?: Array<{ message?: { content?: string } }> };
         const parsed = JSON.parse(d.choices?.[0]?.message?.content || '{}');
-        if (parsed.primary_title) return { ...parsed, provider: config.aiProvider };
+        if (parsed.primary_title) return { ...parsed, provider: config.aiProvider, groundedIn };
       }
     }
   } catch {
-    // Gracefully fall back to show-tailored local SEO engine
+    // Gracefully fall back to transcript-driven local SEO engine
   }
 
-  // Tailored Bang On Show-Specific SEO Engine (zero API cost, instant)
   const cleanTitle = ctx.episodeTitle.replace(/^.*?—\s*/, '').trim();
   const isTgiq = ctx.showShort === 'TGIQ';
   const isCmiiw = ctx.showShort.startsWith('CMIIW');
   const isAuction = ctx.showShort === 'AUCT';
   const isLic = ctx.showShort === 'LIC';
+  const showTag = `#${ctx.showShort.replace(/[^A-Za-z0-9]/g, '')}`;
 
+  // =========================================================================
+  // PATH A: REAL TRANSCRIPT-GROUNDED SEO (Reads what the speakers ACTUALLY said!)
+  // =========================================================================
+  if (hasRealTranscript) {
+    const t1 = analysis.topTopicTerms[0] || cleanTitle;
+    const t2 = analysis.topTopicTerms[1] || '';
+    const t3 = analysis.topTopicTerms[2] || '';
+    const shortHook = analysis.bestHookSentence
+      .replace(/[.!?]+$/, '')
+      .split(/\s+/)
+      .slice(0, 10)
+      .join(' ');
+    const hookHeadline = shortHook.length >= 16 ? titleCasePhrase(shortHook) : cleanTitle;
+
+    // Build honest titles directly from what is actually spoken in the video!
+    const primary_title =
+      t2 && !cleanTitle.toLowerCase().includes(t1.toLowerCase())
+        ? `${cleanTitle}: ${t1} & ${t2} | ${ctx.showTitle}`
+        : `${hookHeadline} | ${ctx.showTitle}`;
+
+    const alt_titles = [
+      t2 ? `The Truth About ${t1} & ${t2} | ${ctx.showTitle}` : `${cleanTitle} — Full Breakdown | ${ctx.showTitle}`,
+      `${hookHeadline} (${ctx.showShort})`,
+      t3 ? `${cleanTitle}: ${t1}, ${t2} & ${t3}` : `What Nobody Tells You About ${t1} | ${ctx.showTitle}`,
+    ].map((t) => t.slice(0, 92));
+
+    // Derive real content-matched hashtags from spoken topics + show brand
+    const topicHashtags = analysis.topTopicTerms
+      .slice(0, 5)
+      .map((term) => `#${term.replace(/[^A-Za-z0-9]/g, '')}`)
+      .filter((h) => h.length >= 4 && h.length <= 24);
+    const hashtags = Array.from(new Set([...topicHashtags, showTag, '#BangOn'])).slice(0, 8);
+
+    // Derive real SEO keywords from spoken phrases + show brand
+    const keywords = Array.from(
+      new Set([
+        ...analysis.topPhrases.map((p) => p.toLowerCase()),
+        ...analysis.topWords.slice(0, 6).map((w) => w.toLowerCase()),
+        cleanTitle,
+        ctx.showTitle,
+        'Bang On Entertainment',
+      ])
+    ).slice(0, 12);
+
+    const chapterLines =
+      analysis.chapters.length > 0
+        ? ['Chapters:', ...analysis.chapters.map((c) => `${c.time} ${c.label}`)]
+        : [];
+
+    const takeawayLines =
+      analysis.takeaways.length > 0
+        ? ['In this video:', ...analysis.takeaways.map((line) => `• "${line}"`)]
+        : [];
+
+    const introLine = t2
+      ? `In this episode of ${ctx.showTitle}, we dive into ${t1}, ${t2}${t3 ? `, and ${t3}` : ''} — breaking down ${cleanTitle}.`
+      : `In this episode of ${ctx.showTitle}, we break down ${cleanTitle} and unpack ${t1}.`;
+
+    const description = [
+      introLine,
+      '',
+      ...takeawayLines,
+      ...(takeawayLines.length ? [''] : []),
+      ...chapterLines,
+      ...(chapterLines.length ? [''] : []),
+      `Subscribe to Bang On Entertainment for more from ${ctx.showTitle}.`,
+      hashtags.join(' '),
+    ].join('\n');
+
+    return {
+      primary_title: primary_title.slice(0, 95),
+      alt_titles,
+      description,
+      hashtags,
+      keywords,
+      provider: 'bangon_transcript_seo_v2',
+      groundedIn,
+    };
+  }
+
+  // =========================================================================
+  // PATH B: HONEST FALLBACK (When episode has no video or silent video with no speech)
+  // =========================================================================
   let primary_title = `${cleanTitle} | ${ctx.showTitle}`;
   let alt_titles = [
     `The Truth About ${cleanTitle} (${ctx.showShort})`,
     `${cleanTitle} — Full Breakdown | Bang On`,
-    `We Tested ${cleanTitle} and It Got Heated | ${ctx.showTitle}`,
+    `Inside ${cleanTitle} | ${ctx.showTitle}`,
   ];
-  let hashtags = ['#BangOn', `#${ctx.showShort.replace(/[^A-Za-z0-9]/g, '')}`, '#UKEntertainment', '#YouTubeUK'];
+  let hashtags = ['#BangOn', showTag, '#UKEntertainment', '#YouTubeUK'];
   let keywords = ['Bang On Entertainment', ctx.showTitle, cleanTitle, 'British YouTube show'];
 
   if (isTgiq) {
@@ -123,34 +562,17 @@ Return strictly JSON with keys: primary_title (punchy <68 chars), alt_titles (ar
       `${cleanTitle} (Deep Dive) | Bang On Sports`,
     ];
     hashtags = ['#TheGameInQuestion', '#TGIQ', '#BangOnSports', '#FootballAnalysis', '#PremierLeague', '#FootballDebate', '#BangOn'];
-    keywords = [
-      'The Game In Question',
-      'Bang On Sports',
-      'football investigation',
-      'Premier League analysis',
-      'football tactics and finance',
-      cleanTitle,
-      'UK football podcast',
-      'football debate show',
-    ];
+    keywords = ['The Game In Question', 'Bang On Sports', 'football investigation', 'Premier League analysis', cleanTitle, 'UK football podcast'];
   } else if (isCmiiw) {
     const edition = ctx.showTitle.includes('Sports') ? 'Sports' : ctx.showTitle.includes('Music') ? 'Music' : 'Internet';
     primary_title = `${cleanTitle} | Correct Me If I'm Wrong (${edition})`;
     alt_titles = [
       `3v3 ${edition} Showdown: ${cleanTitle} | CMIIW`,
       `Who Actually Knows ${edition}?! ${cleanTitle}`,
-      `This ${edition} Round Went Completely Off The Rails | Bang On`,
+      `This ${edition} Round Went Off The Rails | Bang On`,
     ];
     hashtags = ['#CorrectMeIfImWrong', '#CMIIW', `#CMIIW${edition}`, '#BangOn', '#PanelShow', '#GameShow', '#UKEntertainment'];
-    keywords = [
-      "Correct Me If I'm Wrong",
-      `CMIIW ${edition}`,
-      'Bang On Entertainment',
-      '3v3 panel game show',
-      'British YouTube game show',
-      `${edition.toLowerCase()} trivia challenge`,
-      cleanTitle,
-    ];
+    keywords = ["Correct Me If I'm Wrong", `CMIIW ${edition}`, 'Bang On Entertainment', '3v3 panel game show', cleanTitle];
   } else if (isAuction) {
     primary_title = `${cleanTitle} | The Auction`;
     alt_titles = [
@@ -158,7 +580,7 @@ Return strictly JSON with keys: primary_title (punchy <68 chars), alt_titles (ar
       `He Overpaid For THIS?! ${cleanTitle} | Bang On`,
       `Ultimate Strategy Auction: ${cleanTitle}`,
     ];
-    hashtags = ['#TheAuction', '#BangOn', '#GameShow', '#StrategyGame', '#UKEntertainment', '#YouTubeUK'];
+    hashtags = ['#TheAuction', '#BangOn', '#GameShow', '#StrategyGame', '#UKEntertainment'];
     keywords = ['The Auction', 'Bang On Entertainment', 'strategy game show', 'bidding war challenge', cleanTitle];
   } else if (isLic) {
     primary_title = `${cleanTitle} | Louder in Court`;
@@ -167,24 +589,32 @@ Return strictly JSON with keys: primary_title (punchy <68 chars), alt_titles (ar
       `Guilty or Not Guilty: ${cleanTitle} | Bang On`,
       `The Most Heated Debate Yet: ${cleanTitle}`,
     ];
-    hashtags = ['#LouderInCourt', '#BangOn', '#DebateShow', '#CourtroomDebate', '#HotTakes', '#UKEntertainment'];
-    keywords = ['Louder in Court', 'Bang On Entertainment', 'entertainment debate show', 'courtroom debate', cleanTitle];
+    hashtags = ['#LouderInCourt', '#BangOn', '#DebateShow', '#CourtroomDebate', '#HotTakes'];
+    keywords = ['Louder in Court', 'Bang On Entertainment', 'entertainment debate show', cleanTitle];
   }
+
+  const dur = Math.max(0, ctx.videoDurationSeconds || 0);
+  const fallbackChapters =
+    dur >= 45
+      ? [
+          'Chapters:',
+          `00:00 Intro & Setup`,
+          `${fmtChapterTime(dur * 0.2)} Main Discussion`,
+          `${fmtChapterTime(dur * 0.65)} Key Turning Point`,
+          `${fmtChapterTime(dur * 0.88)} Wrap-Up`,
+        ]
+      : ['Chapters:', '00:00 Intro', '00:30 Main Segment'];
 
   const description = [
     `${ctx.episodeTitle} — Watch the full episode of ${ctx.showTitle} from Bang On Entertainment.`,
     '',
     ctx.instructions
-      ? `In this episode: ${ctx.instructions.slice(0, 220)}`
-      : `Two sides, zero filters, and unfiltered British entertainment.`,
+      ? `In this episode: ${ctx.instructions.slice(0, 240)}`
+      : `Full episode from Bang On Entertainment's ${ctx.showTitle}.`,
     '',
-    'Chapters:',
-    '00:00 Cold Open & Intro',
-    '02:00 Main Topic & Opening Arguments',
-    '15:00 Biggest Turning Point',
-    '35:00 Final Verdict & Outro',
+    ...fallbackChapters,
     '',
-    `Subscribe to Bang On Entertainment for new episodes of ${ctx.showTitle} every week.`,
+    `Subscribe to Bang On Entertainment for new episodes of ${ctx.showTitle}.`,
     hashtags.join(' '),
   ].join('\n');
 
@@ -195,12 +625,13 @@ Return strictly JSON with keys: primary_title (punchy <68 chars), alt_titles (ar
     hashtags,
     keywords,
     provider: 'bangon_seo_engine',
+    groundedIn,
   };
 }
 
 export async function integrationsAndUndoRoutes(app: FastifyInstance) {
   // =========================================================================
-  // 1. AI SEO GENERATOR FOR PACKAGING (Titles, Alt Titles, Description, Tags, Keywords)
+  // 1. AI SEO GENERATOR FOR PACKAGING (Reads actual video transcript / transcribes on demand!)
   // =========================================================================
   app.post('/api/deliverables/:id/packaging/ai-generate', { preHandler: requireRoles(['admin', 'producer', 'publisher', 'editor']) }, async (req, reply) => {
     const { id } = req.params as { id: string };
@@ -224,10 +655,42 @@ export async function integrationsAndUndoRoutes(app: FastifyInstance) {
     );
     if (!ep) return reply.code(404).send({ error: 'Episode not found' });
 
-    const tr = queryOne<{ full_text: string }>(
-      `SELECT full_text FROM transcripts WHERE episode_id = ? ORDER BY created_at DESC LIMIT 1`,
+    // Pick best episode video (preferring master_export -> raw_camera -> screen_recording, never clip_export!)
+    const sourceVideo = queryOne<{
+      id: string;
+      file_name: string;
+      relative_path: string;
+      duration_seconds: number | null;
+    }>(
+      `SELECT id, file_name, relative_path, duration_seconds
+       FROM media_assets
+       WHERE episode_id = ? AND width IS NOT NULL AND asset_role != 'clip_export'
+       ORDER BY CASE asset_role WHEN 'master_export' THEN 1 WHEN 'raw_camera' THEN 2 WHEN 'screen_recording' THEN 3 ELSE 4 END, created_at DESC
+       LIMIT 1`,
       del.episode_id
     );
+
+    // Load real spoken transcript segments from DB
+    const latestTr = queryOne<{ id: string }>(
+      `SELECT id FROM transcripts WHERE episode_id = ? ORDER BY created_at DESC LIMIT 1`,
+      del.episode_id
+    );
+    let segments: TranscriptSeg[] = latestTr
+      ? queryAll<TranscriptSeg>(
+          `SELECT start_seconds, end_seconds, text FROM transcript_segments WHERE transcript_id = ? ORDER BY segment_index ASC`,
+          latestTr.id
+        )
+      : [];
+
+    // If no transcript exists yet AND a real video was uploaded, transcribe it locally via Whisper Metal right now!
+    let transcribedOnDemand = false;
+    if (segments.length === 0 && sourceVideo) {
+      const freshSegs = await transcribeEpisodeVideoOnDemand(del.episode_id, sourceVideo);
+      if (freshSegs.length > 0) {
+        segments = freshSegs;
+        transcribedOnDemand = true;
+      }
+    }
 
     const suggestion = await generateSeoPack({
       showTitle: ep.show_title,
@@ -236,7 +699,10 @@ export async function integrationsAndUndoRoutes(app: FastifyInstance) {
       episodeCode: ep.code,
       episodeTitle: ep.title,
       instructions: ep.editing_instructions || '',
-      transcriptSnippet: tr?.full_text || '',
+      segments,
+      videoDurationSeconds: Number(sourceVideo?.duration_seconds || 0),
+      videoFileName: sourceVideo?.file_name || null,
+      transcribedOnDemand,
       deliverableType: del.deliverable_type,
     });
 

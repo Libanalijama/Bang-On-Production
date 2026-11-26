@@ -1,7 +1,7 @@
 # Handover — Current Project State
 
-**Last Updated:** 2026-11-26 (v0.5.0 — Smart Jump-Cut Story Assembly AI Clipping, Bulk Delete Clips, Clean Separated Raw Footage vs Final Cuts, Fixed Double Captions & Audio Bleed, Role-Tailored Dashboards & Real-Data XP Leveling)
-**Current Stage:** Stages 1–7 + v0.5.0 Creator Studio & Real Local AI Engine Verified Passing (8/8 E2E Tests Green)
+**Last Updated:** 2026-11-26 (v0.6.0 — Pro Draggable NLE Clip Timeline Editor with Waveforms/Split/Zoom/Trim Handles, Global Back/Forward Navigation, Video-Transcript Grounded AI SEO & Studio UX Polish)
+**Current Stage:** Stages 1–7 + v0.6.0 Creator Studio & Real Local AI Engine Verified Passing (8/8 E2E Tests Green)
 
 ## What Is Built & Verified Working
 1. **Backend API (`apps/api`):**

@@ -2,6 +2,22 @@
 
 All notable changes to the Bang On Post-Production Management Platform are documented here.
 
+## [0.6.0] — 2026-11-26
+
+### Pro NLE Clip Timeline Editor, Global Back/Forward Navigation, Video-Grounded AI SEO & Studio UX Polish
+- **Pro Multi-Track NLE Clip Timeline Editor (`apps/web/src/components/ClipTimelineEditor.tsx`):**
+  - Replaced click-only scrubbing with **60fps smooth draggable blue playhead** (`pointermove` capture across ruler, handle, and track area with live scrubbing timecode pill and magnetic snapping).
+  - Rebuilt the bottom timeline into a true pixel-scaled, **zoomable & horizontally scrollable NLE** (`Fit`, zoom slider, `⌘/Alt + scroll`) with sticky track headers (`V2 B-Roll`, `T1 Captions`, `V1 Video`, `A1 Music`), real **Web Audio waveform** visualization, sleek `✂` cut-seam badges where filler was skipped, and **draggable left/right trim handles** on every clip beat, hook, caption, and B-roll overlay.
+  - Added real NLE actions: **`Split (S)`** at playhead, **`Delete (Backspace)`**, **`Undo / Redo (⌘Z / ⌘⇧Z)`**, frame step (`←`/`→`), speed (`0.5x–2x`), and accurate multi-beat caption mapping so caption bars never overlap or spill off-screen.
+- **Global Back & Forward History Navigation (`apps/web/src/App.tsx`, `apps/web/src/components/AppShell.tsx`):**
+  - Added a studio-wide navigation history stack synced with browser Back/Forward gestures and a clean **`← Back · <Previous Page>`** + **`→`** bar with current page breadcrumb at the top-left of every page.
+  - Wired notification bell items to navigate directly to the linked episode, review, or clip on click.
+- **Real Video-Transcript AI SEO Generator (`apps/api/src/routes/integrations.ts`, `apps/web/src/pages/EpisodeWorkspacePage.tsx`):**
+  - `POST /api/deliverables/:id/packaging/ai-generate` now reads the episode's actual spoken transcript — and automatically runs local **Whisper Metal transcription on demand** if a video has been uploaded without a transcript yet — generating grounded titles, real spoken key takeaways, real video-length timestamped YouTube chapters, real content hashtags, and a transparent grounding badge + **Copy All** button.
+- **Practical Full-App UX Polish (`ReviewsPage.tsx`, `MediaLibraryPage.tsx`, `TasksAndEditingPages.tsx`, `TeamAndSettingsPages.tsx`):**
+  - Upgraded the Frame.io Reviews player scrubber to **smooth pointer-drag playhead scrubbing** with a visible draggable thumb.
+  - Cleaned up technical jargon across Media Library, My Tasks, Editing, and Settings (removing raw NAS path clutter from task rows, showing `"Local Whisper Metal + Face Track"` instead of `"Offline Heuristic"`, tucking raw storage folder templates under Admin Advanced, and adding safe media unlink inside Media Library).
+
 ## [0.5.0] — 2026-11-26
 
 ### Smart Story Jump-Cut AI Clipping, Role-Tailored Workspaces, Personal XP Leveling & Clean Handover/Cuts Flow

@@ -307,12 +307,16 @@ export function SettingsPage({
 
         <div className="hud-card p-5 space-y-3 text-xs">
           <h2 className="font-display text-base font-semibold text-white flex items-center gap-2">
-            <HardDrive className="w-4 h-4 text-emerald-400" /> Storage & AI
+            <HardDrive className="w-4 h-4 text-emerald-400" /> Storage & Local AI
           </h2>
           <div className="grid grid-cols-2 gap-2.5">
             <div className="p-3 rounded-xl bg-[#0B111E] border border-white/[0.06]">
               <div className="text-slate-400">AI Engine</div>
-              <div className="text-white font-medium mt-0.5">{prettyStatus(runtime.aiProvider || 'offline_heuristic')}</div>
+              <div className="text-white font-medium mt-0.5">
+                {runtime.aiProvider === 'offline_heuristic' || !runtime.aiProvider
+                  ? 'Local Whisper Metal + Face Track'
+                  : prettyStatus(runtime.aiProvider)}
+              </div>
             </div>
             <div className="p-3 rounded-xl bg-[#0B111E] border border-white/[0.06]">
               <div className="text-slate-400">Tracked AI Cost</div>
@@ -325,33 +329,35 @@ export function SettingsPage({
               <div className="text-[11px] font-mono-tc text-slate-400 mt-0.5 truncate">{s.root_path as string}</div>
             </div>
           ))}
-        </div>
-
-        <div className="hud-card p-5 space-y-3 text-xs">
-          <h2 className="font-display text-base font-semibold text-white">NAS Folder Template</h2>
-          <textarea
-            rows={8}
-            disabled={!isAdmin}
-            value={foldersText}
-            onChange={(e) => setFoldersText(e.target.value)}
-            className="w-full px-3 py-2 rounded-xl bg-[#0B111E] border border-white/10 font-mono-tc disabled:opacity-60"
-          />
           {isAdmin && (
-            <button
-              onClick={async () => {
-                const list = foldersText.split('\n').map((s) => s.trim()).filter(Boolean);
-                await api('/api/settings', { method: 'PATCH', body: { nasFolderTemplate: list } });
-                playTone('success');
-                setMsg('NAS template saved.');
-              }}
-              className="px-4 py-2 rounded-lg bg-sky-400 text-[#070A12] font-semibold cursor-pointer"
-            >
-              Save Template
-            </button>
+            <details className="pt-1">
+              <summary className="text-[11px] text-slate-400 hover:text-slate-200 cursor-pointer">
+                Advanced: Storage Folder Template
+              </summary>
+              <div className="mt-2.5 space-y-2">
+                <textarea
+                  rows={6}
+                  value={foldersText}
+                  onChange={(e) => setFoldersText(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-[#0B111E] border border-white/10 font-mono-tc text-[11px]"
+                />
+                <button
+                  onClick={async () => {
+                    const list = foldersText.split('\n').map((s) => s.trim()).filter(Boolean);
+                    await api('/api/settings', { method: 'PATCH', body: { nasFolderTemplate: list } });
+                    playTone('success');
+                    setMsg('Storage folder template saved.');
+                  }}
+                  className="px-3.5 py-1.5 rounded-lg bg-sky-400 text-[#070A12] font-semibold cursor-pointer"
+                >
+                  Save Folder Template
+                </button>
+              </div>
+            </details>
           )}
         </div>
 
-        <div className="hud-card p-5 space-y-3 text-xs">
+        <div className="lg:col-span-2 hud-card p-5 space-y-3 text-xs">
           <h2 className="font-display text-base font-semibold text-white flex items-center gap-2">
             <Shield className="w-4 h-4 text-amber-400" /> Activity Audit Log
           </h2>

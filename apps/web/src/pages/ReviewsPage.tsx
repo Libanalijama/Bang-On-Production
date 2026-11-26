@@ -81,6 +81,8 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [scrubbing, setScrubbing] = useState(false);
+  const scrubberRef = useRef<HTMLDivElement | null>(null);
   const [playbackRate, setPlaybackRate] = useState('1');
   const [rangeStart, setRangeStart] = useState<number | null>(null);
   const [rangeEnd, setRangeEnd] = useState<number | null>(null);
@@ -662,29 +664,59 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                 )}
               </div>
 
-              {/* Timeline Scrubber */}
-              <div className="mt-3 space-y-2.5 shrink-0">
+              {/* Smooth Draggable Timeline Scrubber */}
+              <div className="mt-3 space-y-2.5 shrink-0 select-none">
                 <div
-                  className="relative h-7 bg-[#0E1627] rounded-lg border border-white/[0.07] cursor-pointer flex items-center px-1"
-                  onClick={(e) => {
+                  ref={scrubberRef}
+                  className="relative h-8 bg-[#0E1627] rounded-lg border border-white/[0.08] cursor-ew-resize flex items-center px-1.5 group"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    setScrubbing(true);
                     const rect = e.currentTarget.getBoundingClientRect();
                     const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
                     seekTo(pct * (duration || 1));
                   }}
+                  onPointerMove={(e) => {
+                    if (!scrubbing) return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                    seekTo(pct * (duration || 1));
+                  }}
+                  onPointerUp={(e) => {
+                    if (scrubbing) {
+                      setScrubbing(false);
+                      try {
+                        e.currentTarget.releasePointerCapture(e.pointerId);
+                      } catch {
+                        // ignore
+                      }
+                    }
+                  }}
+                  onPointerCancel={() => setScrubbing(false)}
                 >
                   {orderedRange && duration > 0 && (
                     <div
-                      className="absolute top-0 bottom-0 bg-violet-500/25 border-x border-violet-400"
+                      className="absolute top-0 bottom-0 bg-violet-500/25 border-x border-violet-400 pointer-events-none"
                       style={{
                         left: `${(orderedRange[0] / duration) * 100}%`,
                         width: `${((orderedRange[1] - orderedRange[0]) / duration) * 100}%`,
                       }}
                     />
                   )}
+                  <div className="w-full h-1.5 bg-white/[0.07] rounded-full overflow-hidden pointer-events-none">
+                    <div
+                      className="h-full bg-sky-400 rounded-full"
+                      style={{ width: `${duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0}%` }}
+                    />
+                  </div>
+                  {/* Draggable Blue Playhead Thumb */}
                   <div
-                    className="h-1.5 bg-sky-400 rounded-full pointer-events-none"
-                    style={{ width: `${duration > 0 ? (currentTime / duration) * 100 : 0}%` }}
-                  />
+                    className="pointer-events-none absolute top-1 bottom-1 w-3 -ml-1.5 flex items-center justify-center"
+                    style={{ left: `${duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0}%` }}
+                  >
+                    <div className={`w-3 h-3 rounded-full bg-sky-400 border-2 border-[#070A12] shadow-[0_0_8px_rgba(56,189,248,0.9)] transition-transform ${scrubbing ? 'scale-125' : 'group-hover:scale-110'}`} />
+                  </div>
                   {duration > 0 &&
                     comments
                       .filter((c) => c.timestamp_seconds != null)
@@ -692,11 +724,12 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                         <button
                           key={c.id}
                           title={`${formatShortTime(c.timestamp_seconds)}: ${c.body}`}
+                          onPointerDown={(ev) => ev.stopPropagation()}
                           onClick={(ev) => {
                             ev.stopPropagation();
                             seekTo(c.timestamp_seconds || 0);
                           }}
-                          className={`absolute top-1 w-2.5 h-2.5 -ml-1 rounded-full border border-black cursor-pointer ${
+                          className={`absolute top-1 w-2.5 h-2.5 -ml-1 rounded-full border border-black cursor-pointer z-10 ${
                             c.status === 'resolved' ? 'bg-emerald-400' : c.priority === 'critical' ? 'bg-rose-500' : 'bg-amber-400'
                           }`}
                           style={{ left: `${Math.min(99, ((c.timestamp_seconds || 0) / duration) * 100)}%` }}

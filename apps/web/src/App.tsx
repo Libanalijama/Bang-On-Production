@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { AppShell } from './components/AppShell';
 import { LoginScreen } from './components/LoginScreen';
 import { OnboardingTour } from './components/OnboardingTour';
 import { api } from './lib/api';
 import { playTone, setSoundEnabled } from './lib/sound';
-import type { AuthUser, RouteState } from './lib/types';
+import type { AuthUser, NavPage, RouteState } from './lib/types';
 import { DashboardPage } from './pages/DashboardPage';
 import { ShowsPage } from './pages/ShowsPage';
 import { EpisodesPage } from './pages/EpisodesPage';
@@ -17,10 +17,112 @@ import { PublishingPage } from './pages/PublishingPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { SettingsPage, TeamPage } from './pages/TeamAndSettingsPages';
 
+const PAGE_LABELS: Record<NavPage, string> = {
+  dashboard: 'Dashboard',
+  shows: 'Shows',
+  episodes: 'Episodes',
+  tasks: 'My Tasks',
+  media: 'Media Library',
+  editing: 'Editing',
+  reviews: 'Reviews',
+  'short-form': 'Clip Factory',
+  publishing: 'Publishing',
+  analytics: 'Analytics',
+  team: 'Team',
+  settings: 'Settings',
+};
+
+function describeRoute(r: RouteState): string {
+  if (r.page === 'episodes' && r.episodeId) return 'Episode Workspace';
+  if (r.page === 'episodes' && r.showId) return 'Show Episodes';
+  return PAGE_LABELS[r.page] || 'Studio';
+}
+
+function routesEqual(a: RouteState, b: RouteState): boolean {
+  return (
+    a.page === b.page &&
+    a.showId === b.showId &&
+    a.episodeId === b.episodeId &&
+    a.episodeTab === b.episodeTab &&
+    a.deliverableId === b.deliverableId &&
+    a.versionId === b.versionId &&
+    a.clipId === b.clipId
+  );
+}
+
 export function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
-  const [route, setRoute] = useState<RouteState>({ page: 'dashboard' });
+  const [navHistory, setNavHistory] = useState<{ stack: RouteState[]; index: number }>({
+    stack: [{ page: 'dashboard' }],
+    index: 0,
+  });
+  const route = navHistory.stack[navHistory.index] || { page: 'dashboard' };
+  const canGoBack = navHistory.index > 0;
+  const canGoForward = navHistory.index < navHistory.stack.length - 1;
+  const backLabel = canGoBack ? describeRoute(navHistory.stack[navHistory.index - 1]) : '';
+  const currentLabel = describeRoute(route);
+
+  const navigate = useCallback((next: RouteState) => {
+    setNavHistory((prev) => {
+      const cur = prev.stack[prev.index];
+      if (cur && routesEqual(cur, next)) return prev;
+      const sliced = prev.stack.slice(0, prev.index + 1);
+      const nextStack = [...sliced, next].slice(-50);
+      const nextIdx = nextStack.length - 1;
+      try {
+        window.history.pushState({ bangonNavIdx: nextIdx, route: next }, '');
+      } catch {
+        // ignore sandboxed history errors
+      }
+      return { stack: nextStack, index: nextIdx };
+    });
+  }, []);
+
+  const goBack = useCallback(() => {
+    playTone('tick');
+    setNavHistory((prev) => {
+      if (prev.index <= 0) return prev;
+      return { ...prev, index: prev.index - 1 };
+    });
+  }, []);
+
+  const goForward = useCallback(() => {
+    playTone('tick');
+    setNavHistory((prev) => {
+      if (prev.index >= prev.stack.length - 1) return prev;
+      return { ...prev, index: prev.index + 1 };
+    });
+  }, []);
+
+  // Sync browser Back/Forward gestures (trackpad swipe / browser back button) with studio history
+  useEffect(() => {
+    try {
+      window.history.replaceState({ bangonNavIdx: 0, route: { page: 'dashboard' } }, '');
+    } catch {
+      // ignore
+    }
+    const onPop = (e: PopStateEvent) => {
+      const state = e.state as { bangonNavIdx?: number; route?: RouteState } | null;
+      if (state && typeof state.bangonNavIdx === 'number') {
+        setNavHistory((prev) => {
+          if (state.bangonNavIdx! >= 0 && state.bangonNavIdx! < prev.stack.length) {
+            return { ...prev, index: state.bangonNavIdx! };
+          }
+          if (state.route) {
+            const nextStack = [...prev.stack, state.route].slice(-50);
+            return { stack: nextStack, index: nextStack.length - 1 };
+          }
+          return prev;
+        });
+      } else {
+        setNavHistory((prev) => (prev.index > 0 ? { ...prev, index: prev.index - 1 } : prev));
+      }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
   const [notifications, setNotifications] = useState<Array<{ id: string; title: string; body: string; link_path: string | null; is_read: number; created_at: string }>>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [animationsEnabled, setAnimationsEnabled] = useState(true);
@@ -114,8 +216,9 @@ export function App() {
   async function handleLogout() {
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
     setUser(null);
+    setUserLevel(null);
     setShowTour(false);
-    setRoute({ page: 'dashboard' });
+    setNavHistory({ stack: [{ page: 'dashboard' }], index: 0 });
   }
 
   if (checkingAuth) {
@@ -132,9 +235,15 @@ export function App() {
         user={user}
         userLevel={userLevel}
         route={route}
+        currentLabel={currentLabel}
+        canGoBack={canGoBack}
+        canGoForward={canGoForward}
+        backLabel={backLabel}
+        onGoBack={goBack}
+        onGoForward={goForward}
         onNavigate={(next) => {
           playTone('tick');
-          setRoute(next);
+          navigate(next);
         }}
         onLogout={handleLogout}
         unreadCount={unreadCount}
@@ -154,27 +263,27 @@ export function App() {
         {route.page === 'dashboard' && (
           <DashboardPage
             user={user}
-            onNavigate={setRoute}
+            onNavigate={navigate}
             onLevelLoaded={setUserLevel}
             refreshTick={refreshTick}
           />
         )}
-        {route.page === 'shows' && <ShowsPage user={user} onNavigate={setRoute} />}
+        {route.page === 'shows' && <ShowsPage user={user} onNavigate={navigate} />}
         {route.page === 'episodes' && !route.episodeId && (
-          <EpisodesPage user={user} initialShowId={route.showId} onNavigate={setRoute} />
+          <EpisodesPage user={user} initialShowId={route.showId} onNavigate={navigate} />
         )}
         {route.page === 'episodes' && route.episodeId && (
-          <EpisodeWorkspacePage user={user} episodeId={route.episodeId} initialTab={route.episodeTab} onNavigate={setRoute} />
+          <EpisodeWorkspacePage user={user} episodeId={route.episodeId} initialTab={route.episodeTab} onNavigate={navigate} />
         )}
-        {route.page === 'tasks' && <MyTasksPage user={user} onNavigate={setRoute} />}
-        {route.page === 'media' && <MediaLibraryPage user={user} onNavigate={setRoute} />}
-        {route.page === 'editing' && <EditingPage onNavigate={setRoute} />}
+        {route.page === 'tasks' && <MyTasksPage user={user} onNavigate={navigate} />}
+        {route.page === 'media' && <MediaLibraryPage user={user} onNavigate={navigate} />}
+        {route.page === 'editing' && <EditingPage onNavigate={navigate} />}
         {route.page === 'reviews' && (
           <ReviewsPage
             user={user}
             initialDeliverableId={route.deliverableId}
             initialVersionId={route.versionId}
-            onNavigate={setRoute}
+            onNavigate={navigate}
           />
         )}
         {route.page === 'short-form' && (
@@ -194,7 +303,7 @@ export function App() {
         )}
       </AppShell>
 
-      {showTour && <OnboardingTour route={route} onComplete={handleCompleteTour} onNavigate={setRoute} />}
+      {showTour && <OnboardingTour route={route} onComplete={handleCompleteTour} onNavigate={navigate} />}
     </>
   );
 }

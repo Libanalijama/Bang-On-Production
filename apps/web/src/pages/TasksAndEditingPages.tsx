@@ -59,24 +59,24 @@ export function MyTasksPage({ user, onNavigate }: { user: AuthUser; onNavigate: 
   }
 
   return (
-    <div className="space-y-4 max-w-[1400px] mx-auto">
+    <div className="space-y-5 max-w-[1400px] mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="text-[10px] font-display uppercase tracking-widest text-sky-400 font-bold">Personalised Workspace</div>
-          <h1 className="font-display text-2xl font-bold text-white">My Tasks & Assignments</h1>
+          <h1 className="font-display text-2xl font-bold text-white">My Tasks</h1>
+          <p className="text-xs text-slate-400 mt-0.5">Track your active production tasks, blockers, and deadlines</p>
         </div>
         <div className="flex items-center gap-2">
           {hasRole(user, ['admin', 'producer']) && (
             <button
               onClick={() => setMineOnly((m) => !m)}
-              className="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs text-slate-200 cursor-pointer"
+              className="px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/[0.08] text-xs text-slate-200 cursor-pointer"
             >
               {mineOnly ? 'Showing: My Tasks' : 'Showing: All Studio Tasks'}
             </button>
           )}
           <button
             onClick={() => setCreateOpen((o) => !o)}
-            className="px-3.5 py-1.5 rounded-lg bg-sky-400 text-[#070A12] font-display font-bold text-xs uppercase tracking-wider flex items-center gap-1 cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-[#070A12] font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-4 h-4" /> New Task
           </button>
@@ -149,7 +149,8 @@ export function MyTasksPage({ user, onNavigate }: { user: AuthUser; onNavigate: 
                 </span>
               </div>
               <div className="text-xs text-slate-400 mt-1">
-                Assignee: {String(t.assignee_name || 'Unassigned')} · Priority: <strong className="uppercase">{String(t.priority)}</strong> · NAS: <code className="text-[11px]">{String(t.nas_folder_path || '—')}</code>
+                {String(t.assignee_name || 'Unassigned')} · <span className="capitalize">{String(t.priority)} priority</span>
+                {Boolean(t.due_at) && ` · Due ${new Date(String(t.due_at)).toLocaleDateString()}`}
               </div>
               {Boolean(t.blocker_reason) && (
                 <div className="text-xs text-rose-300 mt-1">Blocker: {String(t.blocker_reason)}</div>
@@ -159,7 +160,7 @@ export function MyTasksPage({ user, onNavigate }: { user: AuthUser; onNavigate: 
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => onNavigate({ page: 'episodes', episodeId: t.episode_id as string })}
-                className="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 text-slate-200 text-xs cursor-pointer"
               >
                 Open Episode
               </button>
@@ -230,54 +231,54 @@ export function EditingPage({ onNavigate }: { onNavigate: (next: RouteState) => 
   );
 
   return (
-    <div className="space-y-4 max-w-[1450px] mx-auto">
+    <div className="space-y-5 max-w-[1440px] mx-auto">
       <div>
-        <div className="text-[10px] font-display uppercase tracking-widest text-sky-400 font-bold">Human & AI Editing Bays</div>
-        <h1 className="font-display text-2xl font-bold text-white">Editing Pipeline</h1>
+        <h1 className="font-display text-2xl font-bold text-white">Editing</h1>
+        <p className="text-xs text-slate-400 mt-0.5">Episodes in active editing and ready for review cuts</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {activeEditing.map((ep) => (
-          <div key={ep.id as string} className="hud-card p-4 space-y-3" style={{ borderTopColor: ep.brand_color as string, borderTopWidth: '3px' }}>
+          <div key={ep.id as string} className="hud-card p-5 space-y-3.5" style={{ borderTopColor: ep.brand_color as string, borderTopWidth: '3px' }}>
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="font-mono-tc text-xs font-bold" style={{ color: ep.brand_color as string }}>{ep.code as string}</div>
-                <div className="font-display font-bold text-base text-white">{ep.title as string}</div>
-                <div className="text-xs text-slate-400">Editor: {(ep.editor_name as string) || 'Unassigned'}</div>
+                <div className="font-display font-bold text-base text-white mt-0.5">{ep.title as string}</div>
+                <div className="text-xs text-slate-400 mt-0.5">Editor: {(ep.editor_name as string) || 'Unassigned'}</div>
               </div>
-              <span className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${statusColor(ep.status as string)}`}>
+              <span className={`px-2 py-0.5 rounded-md border text-[11px] font-medium ${statusColor(ep.status as string)}`}>
                 {prettyStatus(ep.status as string)}
               </span>
             </div>
-            <p className="text-xs text-slate-300 bg-[#070A12] p-2.5 rounded border border-slate-800 line-clamp-3">
-              {(ep.editing_instructions as string) || 'No editing instructions added yet.'}
+            <p className="text-xs text-slate-300 bg-[#0B111E] p-3 rounded-xl border border-white/[0.06] line-clamp-3">
+              {(ep.editing_instructions as string) || 'No editing notes added yet.'}
             </p>
             <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => onNavigate({ page: 'episodes', episodeId: ep.id as string, episodeTab: 'versions' })}
-                className="px-3 py-1.5 rounded bg-sky-400 text-[#070A12] font-bold text-xs cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-[#070A12] font-semibold text-xs cursor-pointer"
               >
-                Upload Cut / Version
+                Upload Cut
+              </button>
+              <button
+                onClick={() => onNavigate({ page: 'episodes', episodeId: ep.id as string, episodeTab: 'footage' })}
+                className="px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/10 text-xs text-slate-200 cursor-pointer"
+              >
+                Raw Footage
               </button>
               <button
                 onClick={() => onNavigate({ page: 'episodes', episodeId: ep.id as string, episodeTab: 'overview' })}
-                className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 flex items-center gap-1 cursor-pointer"
+                className="px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/10 text-xs text-slate-200 flex items-center gap-1.5 cursor-pointer"
               >
-                <Bot className="w-3.5 h-3.5 text-sky-400" /> Export AI Brief
-              </button>
-              <button
-                onClick={() => onNavigate({ page: 'episodes', episodeId: ep.id as string, episodeTab: 'media' })}
-                className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 cursor-pointer"
-              >
-                NAS Footage
+                <Bot className="w-3.5 h-3.5 text-sky-400" /> Episode Brief
               </button>
             </div>
           </div>
         ))}
         {activeEditing.length === 0 && (
-          <div className="md:col-span-2 hud-card p-10 text-center text-xs text-slate-400">
+          <div className="md:col-span-2 hud-card p-12 text-center text-xs text-slate-400">
             <Film className="w-8 h-8 mx-auto mb-2 text-slate-600" />
-            No episodes are currently in active editing. Complete a footage handover on an episode to move it into the edit bays.
+            No episodes are currently in active editing. Complete footage handover on an episode to move it here.
           </div>
         )}
       </div>

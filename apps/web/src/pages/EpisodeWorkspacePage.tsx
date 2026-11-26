@@ -77,6 +77,15 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
   const [pkgTags, setPkgTags] = useState('');
   const [pkgKeywords, setPkgKeywords] = useState('');
   const [generatingSeo, setGeneratingSeo] = useState(false);
+  const [seoGrounding, setSeoGrounding] = useState<{
+    source: 'video_transcript' | 'episode_notes';
+    segmentCount: number;
+    wordCount: number;
+    videoFileName: string | null;
+    durationSeconds: number;
+    transcribedOnDemand: boolean;
+    detectedTopics: string[];
+  } | null>(null);
   const [thumbLabel, setThumbLabel] = useState('Thumbnail Option A');
   const [thumbUploading, setThumbUploading] = useState(false);
 
@@ -295,6 +304,15 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
           description: string;
           hashtags: string[];
           keywords: string[];
+          groundedIn?: {
+            source: 'video_transcript' | 'episode_notes';
+            segmentCount: number;
+            wordCount: number;
+            videoFileName: string | null;
+            durationSeconds: number;
+            transcribedOnDemand: boolean;
+            detectedTopics: string[];
+          };
         };
       }>(`/api/deliverables/${mainDel.id}/packaging/ai-generate`, { method: 'POST' });
       const s = res.suggestion;
@@ -303,8 +321,13 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
       setPkgDesc(s.description);
       setPkgTags((s.hashtags || []).join(', '));
       setPkgKeywords((s.keywords || []).join(', '));
+      setSeoGrounding(s.groundedIn || null);
       playTone('success');
-      setMsg('AI SEO suggestions generated — review, tweak if needed, and click Save or Approve.');
+      setMsg(
+        s.groundedIn?.source === 'video_transcript'
+          ? `AI SEO generated from your video's spoken transcript (${s.groundedIn.wordCount.toLocaleString()} words analyzed) — review & save.`
+          : 'AI SEO generated from episode details — upload a video with speech for transcript-driven titles & real chapters.'
+      );
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : 'AI SEO generation failed');
     } finally {
@@ -1303,17 +1326,54 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-7 hud-card p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-base font-semibold text-white">Title, Description & SEO</h2>
+              <div>
+                <h2 className="font-display text-base font-semibold text-white">Title, Description & SEO</h2>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Reads your uploaded video's actual speech & transcript to write grounded titles, chapters, and tags
+                </p>
+              </div>
               <button
                 type="button"
                 disabled={generatingSeo}
                 onClick={generateAiSeo}
-                className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-violet-500 to-sky-400 hover:opacity-95 text-[#070A12] font-semibold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-violet-500 to-sky-400 hover:opacity-95 text-[#070A12] font-semibold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
               >
                 <Wand2 className="w-3.5 h-3.5" />
-                {generatingSeo ? 'Generating SEO...' : 'AI Generate SEO'}
+                {generatingSeo ? 'Reading video & generating...' : 'AI Generate SEO'}
               </button>
             </div>
+
+            {seoGrounding && (
+              <div
+                className={`px-3 py-2 rounded-xl border text-[11px] flex flex-wrap items-center justify-between gap-2 ${
+                  seoGrounding.source === 'video_transcript'
+                    ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200'
+                    : 'bg-amber-500/10 border-amber-400/25 text-amber-200'
+                }`}
+              >
+                <span>
+                  {seoGrounding.source === 'video_transcript' ? (
+                    <>
+                      <strong>Video transcript analyzed:</strong> {seoGrounding.wordCount.toLocaleString()} spoken words across{' '}
+                      {seoGrounding.segmentCount} segments
+                      {seoGrounding.videoFileName ? ` (${seoGrounding.videoFileName})` : ''}
+                      {seoGrounding.transcribedOnDemand ? ' · Transcribed automatically' : ''}
+                    </>
+                  ) : (
+                    <>No spoken transcript found yet — generated from episode title & notes.</>
+                  )}
+                </span>
+                {seoGrounding.detectedTopics.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {seoGrounding.detectedTopics.slice(0, 4).map((topic) => (
+                      <span key={topic} className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-[10px] text-emerald-200">
+                        {topic}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="space-y-3 text-xs">
               <div>
@@ -1377,9 +1437,21 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
               </div>
             </div>
 
-            <div className="flex gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-2 pt-1">
               <button onClick={() => savePackaging(false)} className="px-4 py-2 rounded-lg bg-white/[0.06] hover:bg-white/10 text-xs font-medium cursor-pointer">
                 Save Copy
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const fullCopy = `${pkgTitle}\n\n${pkgDesc}\n\nTags: ${pkgKeywords}`;
+                  navigator.clipboard.writeText(fullCopy);
+                  setMsg('Copied title, description & tags to clipboard');
+                  playTone('tick');
+                }}
+                className="px-3.5 py-2 rounded-lg bg-white/[0.05] hover:bg-white/10 text-xs text-slate-300 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <ClipboardCopy className="w-3.5 h-3.5 text-sky-400" /> Copy All
               </button>
               {isProducer && (
                 <button onClick={() => savePackaging(true)} className="px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-[#070A12] text-xs font-semibold cursor-pointer">

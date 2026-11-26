@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
   BarChart3,
   Bell,
   Calendar,
@@ -26,6 +28,12 @@ interface Props {
   user: AuthUser;
   userLevel?: { level: number; rankTitle: string; accentColor: string } | null;
   route: RouteState;
+  currentLabel: string;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  backLabel: string;
+  onGoBack: () => void;
+  onGoForward: () => void;
   onNavigate: (next: RouteState) => void;
   onLogout: () => void;
   unreadCount: number;
@@ -39,6 +47,33 @@ interface Props {
   milestoneBanner: { title: string; description: string; tier: string } | null;
   onDismissMilestone: () => void;
   children: React.ReactNode;
+}
+
+function parseLinkToRoute(link: string | null): RouteState | null {
+  if (!link) return null;
+  try {
+    const u = new URL(link, 'http://local');
+    if (u.pathname.startsWith('/episodes/')) {
+      const epId = u.pathname.replace('/episodes/', '').trim();
+      if (epId) return { page: 'episodes', episodeId: epId, episodeTab: u.searchParams.get('tab') || undefined };
+    }
+    if (u.pathname.startsWith('/reviews')) {
+      return {
+        page: 'reviews',
+        deliverableId: u.searchParams.get('deliverableId') || undefined,
+        versionId: u.searchParams.get('versionId') || undefined,
+      };
+    }
+    if (u.pathname.startsWith('/short-form')) {
+      return { page: 'short-form', clipId: u.searchParams.get('clipId') || undefined };
+    }
+    if (u.pathname.startsWith('/publishing')) return { page: 'publishing' };
+    if (u.pathname.startsWith('/tasks')) return { page: 'tasks' };
+    if (u.pathname.startsWith('/media')) return { page: 'media' };
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 const NAV_GROUPS: Array<{
@@ -83,6 +118,12 @@ export function AppShell({
   user,
   userLevel,
   route,
+  currentLabel,
+  canGoBack,
+  canGoForward,
+  backLabel,
+  onGoBack,
+  onGoForward,
   onNavigate,
   onLogout,
   unreadCount,
@@ -188,10 +229,44 @@ export function AppShell({
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-14 shrink-0 bg-[#0B111E]/90 backdrop-blur border-b border-white/[0.06] px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            <span>Bang On Entertainment</span>
+        <header className="h-14 shrink-0 bg-[#0B111E]/90 backdrop-blur border-b border-white/[0.06] px-5 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {/* Global Back / Forward History Navigation */}
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                disabled={!canGoBack}
+                onClick={onGoBack}
+                title={canGoBack ? `Back to ${backLabel}` : 'No previous page'}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition ${
+                  canGoBack
+                    ? 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-100 border border-white/[0.08] cursor-pointer'
+                    : 'bg-white/[0.02] text-slate-600 border border-white/[0.04] cursor-not-allowed'
+                }`}
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>{canGoBack ? `Back${backLabel ? ` · ${backLabel}` : ''}` : 'Back'}</span>
+              </button>
+              {canGoForward && (
+                <button
+                  type="button"
+                  onClick={onGoForward}
+                  title="Forward"
+                  className="p-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 border border-white/[0.08] cursor-pointer transition"
+                >
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <span className="h-4 w-px bg-white/10 hidden sm:block" />
+
+            <div className="hidden sm:flex items-center gap-2 text-xs text-slate-400 truncate">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+              <span className="text-slate-500">Bang On Studio</span>
+              <span className="text-slate-600">/</span>
+              <span className="text-slate-200 font-medium truncate">{currentLabel}</span>
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
@@ -256,17 +331,27 @@ export function AppShell({
                     <div className="text-xs text-slate-500 py-6 text-center">You're all caught up.</div>
                   ) : (
                     <div className="space-y-1.5">
-                      {notifications.map((n) => (
-                        <div
-                          key={n.id}
-                          className={`p-2.5 rounded-lg text-xs ${
-                            n.is_read ? 'bg-white/[0.02] text-slate-400' : 'bg-sky-500/10 text-slate-100'
-                          }`}
-                        >
-                          <div className="font-medium text-white">{n.title}</div>
-                          <div className="text-slate-400 mt-0.5">{n.body}</div>
-                        </div>
-                      ))}
+                      {notifications.map((n) => {
+                        const target = parseLinkToRoute(n.link_path);
+                        return (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => {
+                              if (target) onNavigate(target);
+                              setNotifOpen(false);
+                            }}
+                            className={`w-full text-left p-2.5 rounded-lg text-xs transition ${
+                              target ? 'cursor-pointer hover:bg-sky-500/15' : ''
+                            } ${
+                              n.is_read ? 'bg-white/[0.02] text-slate-400' : 'bg-sky-500/10 text-slate-100'
+                            }`}
+                          >
+                            <div className="font-medium text-white">{n.title}</div>
+                            <div className="text-slate-400 mt-0.5">{n.body}</div>
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
