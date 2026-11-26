@@ -198,11 +198,11 @@ export function EpisodesPage({ user, initialShowId, onNavigate }: Props) {
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2.5">
-                  <span className="inline-flex items-center gap-2 text-[12px] font-mono-tc font-medium text-[#A1A1A6]">
+                  <span className="inline-flex items-center gap-2 text-[12px] font-mono-tc font-medium text-[#A1A1A6] min-w-0">
                     <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: ep.brand_color as string }} />
-                    {ep.code as string}
+                    <span className="truncate">{ep.code as string}</span>
                   </span>
-                  <span className={`px-2 py-0.5 rounded-md border text-[11px] font-medium ${statusColor(ep.status as string)}`}>
+                  <span className={`px-2 py-0.5 rounded-md border text-[11px] font-medium shrink-0 whitespace-nowrap ${statusColor(ep.status as string)}`}>
                     {prettyStatus(ep.status as string)}
                   </span>
                 </div>

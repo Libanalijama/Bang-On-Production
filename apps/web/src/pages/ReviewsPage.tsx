@@ -485,7 +485,7 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
   const hasRange = rangeStart != null || rangeEnd != null;
 
   return (
-    <div className="h-[calc(100vh-5.5rem)] flex flex-col gap-3 page-enter">
+    <div className="min-h-[580px] h-[calc(100vh-5.5rem)] flex flex-col gap-3 page-enter">
       {/* Review Header */}
       <div className="hud-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
         <div className="flex items-center gap-2 flex-wrap">
@@ -874,7 +874,7 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
             className="mt-2.5 h-8 px-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[12px] text-[#EDEDED] placeholder:text-[#606066] shrink-0 focus:outline-none focus:border-[rgba(237,237,237,0.28)]"
           />
 
-          <div className="flex-1 overflow-y-auto space-y-2.5 my-3 pr-1">
+          <div className="flex-1 min-h-[120px] overflow-y-auto space-y-2.5 my-3 pr-1">
             {filteredComments.map((c) => (
               <div key={c.id} className="p-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.08)] text-[12px] space-y-2">
                 <div className="flex items-center justify-between gap-1.5">

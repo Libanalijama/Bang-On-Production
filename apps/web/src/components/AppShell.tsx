@@ -229,7 +229,7 @@ export function AppShell({
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0 bg-[#141415]">
         <header className="h-14 shrink-0 bg-[#141415]/95 backdrop-blur border-b border-white/[0.08] px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             {/* Global Back / Forward History Controls */}
             <div className="flex items-center gap-1.5 shrink-0">
               <button
@@ -237,40 +237,40 @@ export function AppShell({
                 disabled={!canGoBack}
                 onClick={onGoBack}
                 title={canGoBack ? `Back to ${backLabel}` : 'No previous page'}
-                className={`h-8 px-2.5 rounded-[8px] text-[13px] inline-flex items-center gap-1.5 transition-colors ${
+                className={`h-8 px-2.5 rounded-[8px] text-[13px] inline-flex items-center gap-1.5 max-w-[148px] transition-colors ${
                   canGoBack
                     ? 'btn-secondary text-[#EDEDED] cursor-pointer'
                     : 'bg-transparent text-[#85858B]/50 border border-white/[0.05] cursor-not-allowed'
                 }`}
               >
-                <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />
-                <span>{canGoBack && backLabel ? backLabel : 'Back'}</span>
+                <ArrowLeft className="w-4 h-4 shrink-0" strokeWidth={1.5} />
+                <span className="truncate">{canGoBack && backLabel ? backLabel : 'Back'}</span>
               </button>
               {canGoForward && (
                 <button
                   type="button"
                   onClick={onGoForward}
                   title="Forward"
-                  className="h-8 w-8 rounded-[8px] btn-secondary inline-flex items-center justify-center cursor-pointer"
+                  className="h-8 w-8 rounded-[8px] btn-secondary inline-flex items-center justify-center shrink-0 cursor-pointer"
                 >
                   <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
                 </button>
               )}
             </div>
 
-            <span className="h-4 w-px bg-white/[0.08] hidden sm:block" />
+            <span className="h-4 w-px bg-white/[0.08] hidden sm:block shrink-0" />
 
             {/* Signature Bang On Broadcast Tally + Quiet Breadcrumb */}
-            <div className="hidden sm:flex items-center gap-2 text-[13px] truncate">
+            <div className="hidden sm:flex items-center gap-2 text-[13px] min-w-0 flex-1">
               <span className="w-1.5 h-1.5 rounded-full bg-[#E5484D] shrink-0" title="Studio live" />
-              <span className="text-[#85858B]">Bang On Studio</span>
-              <span className="text-[#85858B]/50">/</span>
+              <span className="text-[#85858B] hidden xl:inline shrink-0">Bang On Studio</span>
+              <span className="text-[#85858B]/50 hidden xl:inline shrink-0">/</span>
               <span className="text-[#EDEDED] font-medium truncate">{currentLabel}</span>
             </div>
           </div>
 
           {/* Quiet Monochrome Utility Chrome */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               data-tour="topbar-tour"

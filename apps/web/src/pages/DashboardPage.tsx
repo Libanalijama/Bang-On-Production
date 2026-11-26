@@ -139,11 +139,11 @@ function StudioRankPass({
             <span className="w-1.5 h-1.5 rounded-full bg-[#E5484D]" />
             <span className="truncate">{activeLabel}</span>
           </div>
-          <div className="flex items-baseline gap-2.5 mt-2">
-            <span className="text-[30px] font-medium leading-none text-[#EDEDED] font-display">
+          <div className="mt-2">
+            <div className="text-[28px] font-medium leading-none text-[#EDEDED] font-display whitespace-nowrap">
               Level {active.level}
-            </span>
-            <span className="text-[13px] text-[#A1A1A6] truncate">{active.rankTitle}</span>
+            </div>
+            <div className="text-[13px] text-[#A1A1A6] mt-1">{active.rankTitle}</div>
           </div>
         </div>
         {secondaryProfile && (
@@ -957,8 +957,8 @@ export function DashboardPage({ user, onNavigate, onLevelLoaded, refreshTick }: 
               <div className="space-y-3">
                 {data.gamification.objectives.slice(0, 4).map((obj) => (
                   <div key={obj.id} className="text-[12px]">
-                    <div className="flex justify-between text-[#A1A1A6] mb-1.5">
-                      <span className="truncate pr-2">{obj.title}</span>
+                    <div className="flex items-start justify-between gap-2 text-[#A1A1A6] mb-1.5">
+                      <span className="leading-snug">{obj.title}</span>
                       <span className="font-mono-tc text-[#85858B] shrink-0">
                         {obj.current_value}/{obj.target_value}
                       </span>
@@ -1054,13 +1054,14 @@ export function DashboardPage({ user, onNavigate, onLevelLoaded, refreshTick }: 
           </div>
 
           {viewMode === 'kanban' ? (
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+            <div className="overflow-x-auto pb-1">
+              <div className="grid grid-cols-[repeat(5,minmax(168px,1fr))] gap-3">
               {KANBAN_COLS.map((col) => {
                 const colEps = data.episodes.filter((e) => col.statuses.includes(e.status));
                 return (
                   <div key={col.key} className="rounded-[10px] bg-[#141415] border border-white/[0.06] p-3 min-h-[220px]">
                     <div className="flex items-center justify-between mb-3">
-                      <span className="text-[12px] text-[#A1A1A6]">{col.label}</span>
+                      <span className="text-[12px] text-[#A1A1A6] whitespace-nowrap">{col.label}</span>
                       <span className="text-[11px] font-mono-tc text-[#85858B]">{colEps.length}</span>
                     </div>
                     <div className="space-y-2">
@@ -1071,12 +1072,12 @@ export function DashboardPage({ user, onNavigate, onLevelLoaded, refreshTick }: 
                           onClick={() => onNavigate({ page: 'episodes', episodeId: ep.id })}
                           className="w-full text-left p-3 rounded-[8px] bg-[#19191B] hover:bg-[#232325] border border-white/[0.07] transition-colors cursor-pointer"
                         >
-                          <div className="flex items-center justify-between gap-1 text-[11px] font-mono-tc text-[#85858B]">
-                            <span className="inline-flex items-center gap-1.5 truncate">
+                          <div className="flex items-center justify-between gap-1.5 text-[11px] font-mono-tc text-[#85858B]">
+                            <span className="inline-flex items-center gap-1.5 min-w-0">
                               <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: ep.brand_color }} />
-                              {ep.code}
+                              <span className="truncate">{ep.code}</span>
                             </span>
-                            <span>{ep.progress.percent}%</span>
+                            <span className="shrink-0">{ep.progress.percent}%</span>
                           </div>
                           <div className="text-[12px] font-medium text-[#EDEDED] line-clamp-2 mt-1.5 leading-snug">
                             {ep.title}
@@ -1093,6 +1094,7 @@ export function DashboardPage({ user, onNavigate, onLevelLoaded, refreshTick }: 
                   </div>
                 );
               })}
+              </div>
             </div>
           ) : (
             <div className="overflow-x-auto">

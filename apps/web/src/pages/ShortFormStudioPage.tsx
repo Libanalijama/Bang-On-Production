@@ -411,30 +411,28 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
                       )}
                     </div>
 
-                    {/* Clean Mono Score Plate (No arcade shield!) */}
+                    {/* Clean Mono Score Plate */}
                     <div className="absolute top-3 right-3 px-2 py-0.5 rounded-[6px] bg-[#0F0F10]/85 border border-white/[0.12] font-mono-tc text-[11px] font-medium text-[#EDEDED]">
                       {score} / 99
                     </div>
-
-                    <div className="absolute bottom-2.5 left-2.5 right-2.5 flex justify-between pointer-events-none">
-                      <span className="px-2 py-0.5 rounded-[5px] bg-[#0F0F10]/80 font-mono-tc text-[11px] text-[#EDEDED]">
-                        {Number(c.duration_seconds || 0).toFixed(0)}s · {c.aspect_ratio as string}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-[5px] bg-[#0F0F10]/80 text-[11px] text-[#A1A1A6]">
-                        {prettyStatus(c.framing_mode as string)}
-                      </span>
-                    </div>
                   </div>
 
-                  <div className="p-4 space-y-3">
+                  <div className="p-4 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 font-mono-tc text-[11px] text-[#85858B]">
+                      <span className="inline-flex items-center gap-1.5 font-mono-tc text-[11px] text-[#85858B] min-w-0">
                         <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: c.brand_color as string }} />
-                        {c.episode_code as string}
+                        <span className="truncate">{c.episode_code as string}</span>
                       </span>
-                      <span className={`px-2 py-0.5 rounded-[5px] border text-[11px] ${statusColor(c.status as string)}`}>
+                      <span className={`px-2 py-0.5 rounded-[5px] border text-[11px] shrink-0 whitespace-nowrap ${statusColor(c.status as string)}`}>
                         {prettyStatus(c.status as string)}
                       </span>
+                    </div>
+                    <div className="flex items-center gap-2 font-mono-tc text-[11px] text-[#85858B]">
+                      <span>{Number(c.duration_seconds || 0).toFixed(0)}s</span>
+                      <span className="text-[#606066]">·</span>
+                      <span>{c.aspect_ratio as string}</span>
+                      <span className="text-[#606066]">·</span>
+                      <span className="font-sans truncate">{prettyStatus(c.framing_mode as string)}</span>
                     </div>
                     <div className="font-medium text-[14px] text-[#EDEDED] line-clamp-2 leading-snug">{c.suggested_title as string}</div>
                     {Boolean(c.rationale) && (
