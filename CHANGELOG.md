@@ -2,6 +2,22 @@
 
 All notable changes to the Bang On Post-Production Management Platform are documented here.
 
+## [0.7.0] — 2026-11-26
+
+### Unslop Graphite Broadcast Studio Redesign
+- **Design System & Typography (`apps/web/index.html`, `apps/web/src/styles.css`, `apps/web/src/lib/api.ts`):**
+  - Applied the [`unslop`](https://github.com/heydamir/unslop) design methodology by Damir Sokolovsky (`@heydamir`, CC BY 4.0) to transform Bang On Studio into a quiet, exact London broadcast grading & edit suite.
+  - Replaced Inter/Space Grotesk/JetBrains Mono with **`Geist` (400/500/600) + `Geist Mono`**, sentence-case headings, weight discipline (`400–500`), and `tabular-nums` on every timecode, KPI, and score.
+  - Replaced deep navy `#080C15` / cyan-glow surfaces with a neutral **Dark Graphite hardware ramp** (`#0F0F10` recessed obsidian rail/wells, `#141415` canvas, `#19191B` elevated cards, `#232325` raised controls, `rgba(237,237,237,0.08)` hairlines), warm off-white primary buttons (`.btn-primary`: `#EDEDED` / `#0F0F10`), and **Bang On Crimson (`#E5484D`)** reserved for the live broadcast tally dot and draggable NLE/Reviews playhead.
+  - Eliminated all AI-slop tells across the entire UI: zero neon glows, zero violet-to-cyan gradients, zero `Sparkles`/`Wand2` icons, zero thick colored top/left card stripes, zero uppercase tracked kicker tags, zero bouncing/shimmering progress bars, and one crisp easing curve (`cubic-bezier(0.22, 1, 0.36, 1)`).
+- **Dashboard Hero Moments (`apps/web/src/pages/DashboardPage.tsx`):**
+  - Added a live SVG **Show Readiness Curve Chart** (`ShowReadinessChart`) colored strictly by each Bang On show's real brand color over a quiet graphite grid with interactive show toggles, plus a tactile anodized **Studio Rank Pass** (`StudioRankPass`) with Personal / Studio switcher and real verified XP ledger.
+  - Rebuilt all 5 role-specific dashboards (Producer, Editor, Camera Crew, Publisher, Reviewer) with calm `28px` weight-500 headers and pure-number stat cards.
+- **Navigation Shell, Login, Onboarding & Controls (`AppShell.tsx`, `LoginScreen.tsx`, `Select.tsx`, `OnboardingTour.tsx`, `App.tsx`):**
+  - Redesigned the `256px` `#0F0F10` navigation rail with uniform `36px` rows, `.nav-active` raised graphite selection with inset top hairline, `16px` `stroke-1.5` muted icons, and crimson live tally breadcrumb bar.
+- **Full-Suite Workspace Harmonization (`EpisodeWorkspacePage.tsx`, `ShortFormStudioPage.tsx`, `ClipTimelineEditor.tsx`, `ReviewsPage.tsx`, `ShowsPage.tsx`, `EpisodesPage.tsx`, `PublishingPage.tsx`, `AnalyticsPage.tsx`, `MediaLibraryPage.tsx`, `TasksAndEditingPages.tsx`, `TeamAndSettingsPages.tsx`):**
+  - Unified the NLE Clip Timeline Editor and Frame.io Reviews player around obsidian `#0F0F10` video wells and the Bang On Crimson `#E5484D` smooth draggable playhead, harmonized all 11 studio pages and modals to the Graphite system, and preserved 100% of existing workflows, APIs, and local studio data.
+
 ## [0.6.0] — 2026-11-26
 
 ### Pro NLE Clip Timeline Editor, Global Back/Forward Navigation, Video-Grounded AI SEO & Studio UX Polish

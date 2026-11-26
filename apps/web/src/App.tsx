@@ -21,11 +21,11 @@ const PAGE_LABELS: Record<NavPage, string> = {
   dashboard: 'Dashboard',
   shows: 'Shows',
   episodes: 'Episodes',
-  tasks: 'My Tasks',
-  media: 'Media Library',
+  tasks: 'My tasks',
+  media: 'Media library',
   editing: 'Editing',
   reviews: 'Reviews',
-  'short-form': 'Clip Factory',
+  'short-form': 'Clip factory',
   publishing: 'Publishing',
   analytics: 'Analytics',
   team: 'Team',
@@ -33,8 +33,8 @@ const PAGE_LABELS: Record<NavPage, string> = {
 };
 
 function describeRoute(r: RouteState): string {
-  if (r.page === 'episodes' && r.episodeId) return 'Episode Workspace';
-  if (r.page === 'episodes' && r.showId) return 'Show Episodes';
+  if (r.page === 'episodes' && r.episodeId) return 'Episode workspace';
+  if (r.page === 'episodes' && r.showId) return 'Show episodes';
   return PAGE_LABELS[r.page] || 'Studio';
 }
 
@@ -222,7 +222,7 @@ export function App() {
   }
 
   if (checkingAuth) {
-    return <div className="min-h-screen bg-[#080C15] flex items-center justify-center text-xs text-slate-400">Loading Bang On Studio...</div>;
+    return <div className="min-h-screen bg-[#141415] flex items-center justify-center text-[13px] text-[#85858B]">Loading Bang On Studio...</div>;
   }
 
   if (!user) {

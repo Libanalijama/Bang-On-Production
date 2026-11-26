@@ -19,7 +19,6 @@ import {
   SkipBack,
   SkipForward,
   Sliders,
-  Sparkles,
   StepBack,
   StepForward,
   Trash2,
@@ -28,7 +27,6 @@ import {
   Upload,
   Volume2,
   VolumeX,
-  Wand2,
   X,
   ZoomIn,
   ZoomOut,
@@ -1117,26 +1115,26 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
   }
 
   return (
-    <div className="fixed inset-0 bg-[#060911] z-50 flex flex-col text-slate-100 select-none">
-      {/* Clean Studio Top Bar */}
-      <header className="h-13 shrink-0 px-4 bg-[#0B111E] border-b border-white/[0.08] flex items-center justify-between gap-3">
+    <div className="fixed inset-0 bg-[#0F0F10] z-50 flex flex-col text-[#EDEDED] select-none">
+      {/* Quiet Broadcast Studio Top Bar */}
+      <header className="h-14 shrink-0 px-4 bg-[#141415] border-b border-white/[0.08] flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-xs text-slate-200 flex items-center gap-1.5 cursor-pointer shrink-0 transition"
+            className="h-8 px-2.5 btn-secondary text-[13px] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
           >
-            <ArrowLeft className="w-3.5 h-3.5" /> Back
+            <ArrowLeft className="w-4 h-4 text-[#A1A1A6]" strokeWidth={1.5} /> Back
           </button>
-          <span className="h-4 w-px bg-white/10" />
+          <span className="h-4 w-px bg-white/[0.08]" />
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Clip title..."
-            className="bg-transparent border border-transparent hover:border-white/10 focus:border-sky-400/60 focus:bg-[#080C15] rounded-lg px-2.5 py-1 font-display font-bold text-sm text-white min-w-[180px] max-w-[380px] focus:outline-none truncate"
+            placeholder="Clip title"
+            className="bg-transparent border border-transparent hover:border-white/[0.10] focus:border-white/[0.22] focus:bg-[#19191B] rounded-[8px] px-2.5 py-1 font-medium text-[14px] text-[#EDEDED] min-w-[180px] max-w-[380px] focus:outline-none truncate"
           />
-          <span className="px-2 py-0.5 rounded-md bg-amber-400/15 border border-amber-400/30 text-amber-300 font-mono-tc text-[11px] font-bold shrink-0">
-            {String(clip.quality_score || 0)}/99
+          <span className="px-2 py-0.5 rounded-[6px] bg-[#232325] border border-white/[0.08] text-[#A1A1A6] font-mono-tc text-[12px] shrink-0">
+            {String(clip.quality_score || 0)} / 99
           </span>
         </div>
 
@@ -1147,93 +1145,92 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
               disabled={undoStack.length === 0}
               onClick={handleUndo}
               title="Undo (⌘Z)"
-              className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-white/10 disabled:opacity-30 text-slate-300 cursor-pointer disabled:cursor-not-allowed"
+              className="h-8 w-8 rounded-[8px] hover:bg-[#232325] disabled:opacity-30 text-[#A1A1A6] hover:text-[#EDEDED] inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed transition-colors"
             >
-              <Undo2 className="w-3.5 h-3.5" />
+              <Undo2 className="w-4 h-4" strokeWidth={1.5} />
             </button>
             <button
               type="button"
               disabled={redoStack.length === 0}
               onClick={handleRedo}
               title="Redo (⌘⇧Z)"
-              className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-white/10 disabled:opacity-30 text-slate-300 cursor-pointer disabled:cursor-not-allowed"
+              className="h-8 w-8 rounded-[8px] hover:bg-[#232325] disabled:opacity-30 text-[#A1A1A6] hover:text-[#EDEDED] inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed transition-colors"
             >
-              <Redo2 className="w-3.5 h-3.5" />
+              <Redo2 className="w-4 h-4" strokeWidth={1.5} />
             </button>
           </div>
           <button
             type="button"
             disabled={saving}
             onClick={() => handleSave(false)}
-            className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-xs text-slate-200 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="h-8 px-3 btn-secondary text-[13px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
-            <Save className="w-3.5 h-3.5" /> Save Draft
+            <Save className="w-3.5 h-3.5 text-[#A1A1A6]" strokeWidth={1.5} /> Save draft
           </button>
           <button
             type="button"
             disabled={saving}
             onClick={() => handleSave(true)}
-            className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-sky-400 to-violet-400 hover:opacity-95 text-[#070A12] font-semibold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-lg shadow-sky-500/15"
+            className="h-8 px-3.5 btn-primary text-[13px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
-            <Wand2 className="w-3.5 h-3.5" /> {saving ? 'Saving...' : 'Render Clip'}
+            {saving ? 'Saving...' : 'Render clip'}
           </button>
           {isProducer && Boolean(clip.rendered_version_id) && clip.status !== 'approved' && (
             <button
               type="button"
               onClick={handleApprove}
-              className="px-3 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-[#070A12] font-semibold text-xs flex items-center gap-1 cursor-pointer"
+              className="h-8 px-3 rounded-[8px] bg-[#4CC38A]/15 hover:bg-[#4CC38A]/25 border border-[#4CC38A]/30 text-[#4CC38A] font-medium text-[13px] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
-              <CheckCircle2 className="w-3.5 h-3.5" /> Approve
+              <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.5} /> Approve
             </button>
           )}
         </div>
       </header>
 
       {err && (
-        <div className="px-4 py-2 bg-rose-500/15 border-b border-rose-500/30 text-xs text-rose-200 flex items-center justify-between shrink-0">
+        <div className="px-4 py-2 bg-[#E5484D]/10 border-b border-[#E5484D]/25 text-[12px] text-[#E5484D] flex items-center justify-between shrink-0">
           <span>{err}</span>
-          <button onClick={() => setErr('')} className="cursor-pointer p-0.5"><X className="w-3.5 h-3.5" /></button>
+          <button onClick={() => setErr('')} className="cursor-pointer p-0.5"><X className="w-3.5 h-3.5" strokeWidth={1.5} /></button>
         </div>
       )}
 
-      {/* Middle Workspace: Monitor Stage + Clean Tabbed Inspector */}
+      {/* Middle Workspace: Grading Monitor + Clean Graphite Inspector */}
       <div className="flex-1 min-h-0 flex overflow-hidden">
-        {/* Center Monitor Stage */}
-        <div className="flex-1 min-w-0 flex flex-col items-center justify-between py-3 px-4 bg-[radial-gradient(ellipse_at_center,_#0D1526_0%,_#060911_75%)] relative overflow-hidden">
-          {/* Compact Top Monitor Pills */}
-          <div className="flex items-center gap-2 text-[11px] shrink-0">
+        {/* Center Monitor Well (#0F0F10 matte dark so footage carries 100% of the color!) */}
+        <div className="flex-1 min-w-0 flex flex-col items-center justify-between py-3 px-4 bg-[#0F0F10] relative overflow-hidden">
+          <div className="flex items-center gap-2 text-[12px] shrink-0">
             {Boolean(clip.rendered_media_asset_id) && (
-              <div className="flex rounded-lg bg-[#0D1424] border border-white/[0.09] p-0.5">
+              <div className="flex rounded-[8px] bg-[#19191B] border border-white/[0.08] p-0.5">
                 <button
                   type="button"
                   onClick={() => setPreviewMode('rendered')}
-                  className={`px-2.5 py-1 rounded-md cursor-pointer transition ${
-                    previewMode === 'rendered' ? 'bg-sky-500/25 text-sky-200 font-semibold' : 'text-slate-400 hover:text-slate-200'
+                  className={`px-2.5 py-1 rounded-[6px] cursor-pointer transition-colors ${
+                    previewMode === 'rendered' ? 'bg-[#232325] text-[#EDEDED] font-medium' : 'text-[#85858B] hover:text-[#EDEDED]'
                   }`}
                 >
-                  Rendered Output
+                  Rendered output
                 </button>
                 <button
                   type="button"
                   onClick={() => setPreviewMode('source')}
-                  className={`px-2.5 py-1 rounded-md cursor-pointer transition ${
-                    previewMode === 'source' ? 'bg-sky-500/25 text-sky-200 font-semibold' : 'text-slate-400 hover:text-slate-200'
+                  className={`px-2.5 py-1 rounded-[6px] cursor-pointer transition-colors ${
+                    previewMode === 'source' ? 'bg-[#232325] text-[#EDEDED] font-medium' : 'text-[#85858B] hover:text-[#EDEDED]'
                   }`}
                 >
-                  Raw Source
+                  Raw source
                 </button>
               </div>
             )}
             <button
               type="button"
               onClick={() => setShowSafeZones((s) => !s)}
-              className={`px-2.5 py-1 rounded-lg border cursor-pointer flex items-center gap-1 transition ${
-                showSafeZones ? 'bg-sky-500/15 border-sky-400/40 text-sky-200' : 'bg-[#0D1424] border-white/[0.08] text-slate-400'
+              className={`h-8 px-2.5 rounded-[8px] border cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
+                showSafeZones ? 'bg-[#232325] border-white/[0.14] text-[#EDEDED]' : 'bg-[#19191B] border-white/[0.08] text-[#85858B]'
               }`}
             >
-              {showSafeZones ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />} Safe Zones
+              {showSafeZones ? <Eye className="w-3.5 h-3.5" strokeWidth={1.5} /> : <EyeOff className="w-3.5 h-3.5" strokeWidth={1.5} />} Safe zones
             </button>
-            <span className="px-2.5 py-1 rounded-lg bg-[#0D1424] border border-white/[0.07] text-slate-400 font-mono-tc">
+            <span className="h-8 px-2.5 rounded-[8px] bg-[#19191B] border border-white/[0.07] text-[#85858B] font-mono-tc inline-flex items-center">
               {aspectRatio} · {prettyStatus(framingMode)}
               {sb.wpm ? ` · ${String(sb.wpm)} WPM` : ''}
             </span>
@@ -1243,7 +1240,7 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
           <div className="flex-1 min-h-0 w-full flex items-center justify-center py-2.5">
             <div
               onClick={togglePlay}
-              className={`relative rounded-2xl overflow-hidden bg-black border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.75)] flex items-center justify-center cursor-pointer ${
+              className={`relative rounded-[14px] overflow-hidden bg-black border border-white/[0.10] shadow-2xl shadow-black/70 flex items-center justify-center cursor-pointer ${
                 aspectRatio === '9:16'
                   ? 'h-full max-h-[430px] aspect-[9/16]'
                   : aspectRatio === '1:1'
@@ -1270,25 +1267,25 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <div className="text-xs text-slate-500 p-4 text-center">Click Render Clip to build preview</div>
+                <div className="text-[12px] text-[#85858B] p-4 text-center">Select Render clip to build preview</div>
               )}
 
-              {/* Cold-Open Hook Badge */}
+              {/* Cold-Open Hook Indicator */}
               {hookSeg.enabled && currentTime < hookDuration && (
-                <div className="pointer-events-none absolute top-3 left-3 px-2 py-0.5 rounded bg-amber-400 text-[#070A12] font-bold text-[10px] tracking-wide uppercase shadow">
-                  Cold-Open Hook
+                <div className="pointer-events-none absolute top-3 left-3 px-2 py-0.5 rounded-[5px] bg-[#0F0F10]/85 border border-[#E5A93B]/40 text-[#E5A93B] font-mono-tc text-[10px]">
+                  Cold-open hook
                 </div>
               )}
 
-              {/* Live B-Roll Overlay Preview (ONLY in Raw Source mode so Rendered Output never doubles!) */}
+              {/* Live B-Roll Overlay Preview (Raw Source only) */}
               {previewMode === 'source' && activeOverlay && (
                 <div
-                  className={`pointer-events-none absolute overflow-hidden border border-emerald-400/70 shadow-xl bg-black/90 flex items-center justify-center ${
+                  className={`pointer-events-none absolute overflow-hidden border border-[#4CC38A]/60 bg-black/90 flex items-center justify-center ${
                     activeOverlay.layout === 'fullscreen'
                       ? 'inset-0'
                       : activeOverlay.layout === 'pip_bottom'
-                        ? 'left-[8%] right-[8%] top-[52%] aspect-video rounded-xl'
-                        : 'left-[8%] right-[8%] top-[10%] aspect-video rounded-xl'
+                        ? 'left-[8%] right-[8%] top-[52%] aspect-video rounded-[10px]'
+                        : 'left-[8%] right-[8%] top-[10%] aspect-video rounded-[10px]'
                   }`}
                 >
                   {activeOverlay.mimeType.startsWith('image/') ? (
@@ -1298,15 +1295,15 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="text-[11px] text-emerald-300 font-medium px-3 text-center">
-                      <Film className="w-5 h-5 mx-auto mb-1" />
+                    <div className="text-[11px] text-[#4CC38A] font-medium px-3 text-center">
+                      <Film className="w-5 h-5 mx-auto mb-1" strokeWidth={1.5} />
                       {activeOverlay.fileName}
                     </div>
                   )}
                 </div>
               )}
 
-              {/* Live Caption Preview (ONLY in Raw Source mode so Rendered Output never doubles!) */}
+              {/* Live Caption Preview (Raw Source only) */}
               {previewMode === 'source' && captionsEnabled && activeCaption && (
                 <div
                   className={`pointer-events-none absolute inset-x-3 flex justify-center text-center ${
@@ -1314,11 +1311,11 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                   }`}
                 >
                   <span
-                    className={`px-2.5 py-1 rounded-lg font-extrabold leading-tight tracking-tight max-w-[92%] ${
+                    className={`px-2.5 py-1 rounded-[8px] font-semibold leading-tight max-w-[92%] ${
                       captionStyle === 'clean_box'
-                        ? 'bg-[#080C15]/85 text-white'
+                        ? 'bg-black/85 text-white'
                         : captionStyle === 'minimal'
-                          ? 'text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] font-semibold'
+                          ? 'text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]'
                           : 'uppercase drop-shadow-[0_2px_6px_rgba(0,0,0,1)]'
                     }`}
                     style={{
@@ -1334,22 +1331,22 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
               {/* Social Safe Zones */}
               {showSafeZones && aspectRatio === '9:16' && (
                 <div className="pointer-events-none absolute inset-0">
-                  <div className="absolute inset-x-3 top-[11%] bottom-[21%] border border-dashed border-sky-400/25 rounded-lg" />
+                  <div className="absolute inset-x-3 top-[11%] bottom-[21%] border border-dashed border-white/20 rounded-[8px]" />
                   <div className="absolute right-1.5 bottom-[24%] w-7 h-28 rounded-full border border-dashed border-white/15" />
                 </div>
               )}
             </div>
           </div>
 
-          {/* Pro Studio Transport Bar */}
-          <div className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl bg-[#0B111E] border border-white/[0.08] text-xs shrink-0">
+          {/* Quiet Hardware Transport Deck */}
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-[10px] bg-[#19191B] border border-white/[0.08] text-[12px] shrink-0">
             <button
               type="button"
               onClick={() => seekTo(currentTime - 5)}
-              className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
+              className="h-7 w-7 rounded-[6px] hover:bg-[#232325] text-[#A1A1A6] hover:text-[#EDEDED] inline-flex items-center justify-center cursor-pointer transition-colors"
               title="Back 5s"
             >
-              <SkipBack className="w-3.5 h-3.5" />
+              <SkipBack className="w-3.5 h-3.5" strokeWidth={1.5} />
             </button>
             <button
               type="button"
@@ -1358,18 +1355,18 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                 setPlaying(false);
                 seekTo(currentTime - 0.04);
               }}
-              className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
+              className="h-7 w-7 rounded-[6px] hover:bg-[#232325] text-[#A1A1A6] hover:text-[#EDEDED] inline-flex items-center justify-center cursor-pointer transition-colors"
               title="Previous frame (←)"
             >
-              <StepBack className="w-3.5 h-3.5" />
+              <StepBack className="w-3.5 h-3.5" strokeWidth={1.5} />
             </button>
             <button
               type="button"
               onClick={togglePlay}
-              className="w-8 h-8 rounded-full bg-sky-400 hover:bg-sky-300 text-[#070A12] flex items-center justify-center cursor-pointer shadow"
+              className="w-8 h-8 rounded-full bg-[#EDEDED] hover:bg-white text-[#0F0F10] flex items-center justify-center cursor-pointer transition-colors"
               title="Play / Pause (Space)"
             >
-              {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
+              {playing ? <Pause className="w-3.5 h-3.5" strokeWidth={2} /> : <Play className="w-3.5 h-3.5 ml-0.5" strokeWidth={2} />}
             </button>
             <button
               type="button"
@@ -1378,29 +1375,29 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                 setPlaying(false);
                 seekTo(currentTime + 0.04);
               }}
-              className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
+              className="h-7 w-7 rounded-[6px] hover:bg-[#232325] text-[#A1A1A6] hover:text-[#EDEDED] inline-flex items-center justify-center cursor-pointer transition-colors"
               title="Next frame (→)"
             >
-              <StepForward className="w-3.5 h-3.5" />
+              <StepForward className="w-3.5 h-3.5" strokeWidth={1.5} />
             </button>
             <button
               type="button"
               onClick={() => seekTo(currentTime + 5)}
-              className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
+              className="h-7 w-7 rounded-[6px] hover:bg-[#232325] text-[#A1A1A6] hover:text-[#EDEDED] inline-flex items-center justify-center cursor-pointer transition-colors"
               title="Forward 5s"
             >
-              <SkipForward className="w-3.5 h-3.5" />
+              <SkipForward className="w-3.5 h-3.5" strokeWidth={1.5} />
             </button>
 
-            <span className="h-4 w-px bg-white/10 mx-0.5" />
+            <span className="h-4 w-px bg-white/[0.08] mx-0.5" />
 
-            <span className="font-mono-tc text-xs tabular-nums min-w-[128px] text-center">
-              <span className="text-sky-300 font-semibold">{fmtTC(currentTime)}</span>
-              <span className="text-slate-600 mx-1">/</span>
-              <span className="text-slate-400">{fmtTC(totalDuration)}</span>
+            <span className="font-mono-tc text-[12px] tabular-nums min-w-[126px] text-center">
+              <span className="text-[#EDEDED] font-medium">{fmtTC(currentTime)}</span>
+              <span className="text-[#85858B] mx-1">/</span>
+              <span className="text-[#85858B]">{fmtTC(totalDuration)}</span>
             </span>
 
-            <span className="h-4 w-px bg-white/10 mx-0.5" />
+            <span className="h-4 w-px bg-white/[0.08] mx-0.5" />
 
             <Select
               value={playbackRate}
@@ -1417,21 +1414,21 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
-              className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 cursor-pointer"
+              className="h-7 w-7 rounded-[6px] hover:bg-[#232325] text-[#A1A1A6] hover:text-[#EDEDED] inline-flex items-center justify-center cursor-pointer transition-colors"
               title={muted ? 'Unmute' : 'Mute'}
             >
-              {muted ? <VolumeX className="w-3.5 h-3.5 text-rose-400" /> : <Volume2 className="w-3.5 h-3.5" />}
+              {muted ? <VolumeX className="w-3.5 h-3.5 text-[#E5484D]" strokeWidth={1.5} /> : <Volume2 className="w-3.5 h-3.5" strokeWidth={1.5} />}
             </button>
           </div>
         </div>
 
-        {/* Clean Right Inspector Panel */}
-        <aside className="w-[370px] xl:w-[410px] shrink-0 bg-[#0B111E] border-l border-white/[0.08] flex flex-col min-h-0">
-          <div className="grid grid-cols-4 border-b border-white/[0.07] shrink-0 text-xs">
+        {/* Quiet Graphite Right Inspector */}
+        <aside className="w-[376px] xl:w-[408px] shrink-0 bg-[#141415] border-l border-white/[0.08] flex flex-col min-h-0">
+          <div className="grid grid-cols-4 border-b border-white/[0.08] shrink-0 text-[12px]">
             {[
               { id: 'edit', label: 'Edit', icon: Sliders },
               { id: 'captions', label: 'Captions', icon: Type },
-              { id: 'media', label: 'B-Roll', icon: ImageIcon },
+              { id: 'media', label: 'B-roll', icon: ImageIcon },
               { id: 'music', label: 'Music', icon: Music },
             ].map((t) => {
               const Icon = t.icon;
@@ -1441,61 +1438,58 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                   key={t.id}
                   type="button"
                   onClick={() => setInspectorTab(t.id as typeof inspectorTab)}
-                  className={`py-3 px-2 flex items-center justify-center gap-1.5 font-medium border-b-2 transition cursor-pointer ${
+                  className={`h-11 px-2 flex items-center justify-center gap-1.5 border-b-2 transition-colors cursor-pointer ${
                     active
-                      ? 'border-sky-400 text-sky-300 bg-sky-500/10'
-                      : 'border-transparent text-slate-400 hover:text-white hover:bg-white/[0.03]'
+                      ? 'border-[#EDEDED] text-[#EDEDED] font-medium bg-[#19191B]'
+                      : 'border-transparent text-[#85858B] hover:text-[#EDEDED]'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" /> {t.label}
+                  <Icon className="w-3.5 h-3.5" strokeWidth={1.5} /> {t.label}
                 </button>
               );
             })}
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
-            {/* TAB 1: EDIT (Selected Cut, Cold-Open Hook, Story Beats, Framing & Logo) */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12px]">
+            {/* TAB 1: EDIT */}
             {inspectorTab === 'edit' && (
               <>
-                {/* Selected Beat Quick Inspector */}
                 {selectedBeat && (
-                  <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-400/35 space-y-3">
+                  <div className="p-4 rounded-[12px] bg-[#19191B] border border-white/[0.12] space-y-3">
                     <div className="flex items-center justify-between">
                       <div>
-                        <div className="text-[10px] uppercase tracking-wider text-sky-300 font-semibold">
-                          Selected Cut · {selectedBeat.role}
-                        </div>
-                        <div className="font-mono-tc text-xs text-white mt-0.5">
+                        <div className="text-[11px] text-[#85858B]">Selected cut · {selectedBeat.role}</div>
+                        <div className="font-mono-tc text-[13px] text-[#EDEDED] mt-0.5">
                           {formatShortTime(selectedBeat.start)} → {formatShortTime(selectedBeat.end)}{' '}
-                          <span className="text-sky-300">({Math.max(0, selectedBeat.end - selectedBeat.start).toFixed(1)}s)</span>
+                          <span className="text-[#85858B]">({Math.max(0, selectedBeat.end - selectedBeat.start).toFixed(1)}s)</span>
                         </div>
                       </div>
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
                           onClick={splitAtPlayhead}
-                          className="px-2 py-1 rounded-lg bg-white/[0.08] hover:bg-white/15 text-[11px] text-white flex items-center gap-1 cursor-pointer"
+                          className="h-7 px-2.5 btn-secondary text-[11px] inline-flex items-center gap-1 cursor-pointer"
                           title="Split cut at playhead (S)"
                         >
-                          <Scissors className="w-3 h-3" /> Split
+                          <Scissors className="w-3 h-3 text-[#A1A1A6]" strokeWidth={1.5} /> Split
                         </button>
                         {beats.length > 1 && (
                           <button
                             type="button"
                             onClick={deleteSelected}
-                            className="p-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 cursor-pointer"
+                            className="h-7 w-7 rounded-[6px] hover:bg-[#E5484D]/15 text-[#85858B] hover:text-[#E5484D] inline-flex items-center justify-center cursor-pointer transition-colors"
                             title="Delete selected cut"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                           </button>
                         )}
                       </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2.5">
-                      <div className="space-y-1">
-                        <span className="text-[10px] text-slate-400">Trim In (or drag left edge)</span>
-                        <div className="flex items-center gap-1">
+                      <div className="space-y-1.5">
+                        <span className="text-[11px] text-[#85858B]">Trim in</span>
+                        <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => {
@@ -1506,7 +1500,7 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                                 )
                               );
                             }}
-                            className="px-2 py-1 rounded bg-[#080C15] hover:bg-white/10 text-[11px] cursor-pointer"
+                            className="h-7 px-2.5 btn-secondary text-[11px] font-mono-tc cursor-pointer"
                           >
                             -0.5s
                           </button>
@@ -1520,15 +1514,15 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                                 )
                               );
                             }}
-                            className="px-2 py-1 rounded bg-[#080C15] hover:bg-white/10 text-[11px] cursor-pointer"
+                            className="h-7 px-2.5 btn-secondary text-[11px] font-mono-tc cursor-pointer"
                           >
                             +0.5s
                           </button>
                         </div>
                       </div>
-                      <div className="space-y-1">
-                        <span className="text-[10px] text-slate-400">Trim Out (or drag right edge)</span>
-                        <div className="flex items-center gap-1">
+                      <div className="space-y-1.5">
+                        <span className="text-[11px] text-[#85858B]">Trim out</span>
+                        <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => {
@@ -1539,7 +1533,7 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                                 )
                               );
                             }}
-                            className="px-2 py-1 rounded bg-[#080C15] hover:bg-white/10 text-[11px] cursor-pointer"
+                            className="h-7 px-2.5 btn-secondary text-[11px] font-mono-tc cursor-pointer"
                           >
                             -0.5s
                           </button>
@@ -1553,7 +1547,7 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                                 )
                               );
                             }}
-                            className="px-2 py-1 rounded bg-[#080C15] hover:bg-white/10 text-[11px] cursor-pointer"
+                            className="h-7 px-2.5 btn-secondary text-[11px] font-mono-tc cursor-pointer"
                           >
                             +0.5s
                           </button>
@@ -1562,7 +1556,7 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                     </div>
 
                     {selectedBeat.text && (
-                      <div className="text-[11px] text-slate-300 bg-[#080C15]/80 p-2 rounded-lg leading-relaxed line-clamp-3">
+                      <div className="text-[12px] text-[#A1A1A6] bg-[#141415] border border-white/[0.06] p-2.5 rounded-[8px] leading-relaxed line-clamp-3">
                         "{selectedBeat.text}"
                       </div>
                     )}
@@ -1570,11 +1564,11 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                 )}
 
                 {/* Cold-Open Hook Card */}
-                <div className="p-3.5 rounded-xl bg-[#0F172A] border border-white/[0.08] space-y-3">
+                <div className="p-4 rounded-[12px] bg-[#19191B] border border-white/[0.08] space-y-3">
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <div className="font-semibold text-white">Cold-Open Hook (0:00)</div>
-                      <div className="text-[11px] text-slate-400">Tease your strongest line first to stop the scroll</div>
+                      <div className="font-medium text-[13px] text-[#EDEDED]">Cold-open hook (0:00)</div>
+                      <div className="text-[12px] text-[#85858B]">Lead with the strongest line at the start</div>
                     </div>
                     <button
                       type="button"
@@ -1584,35 +1578,35 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                         pushUndo();
                         setHookSeg((h) => ({ ...h, enabled: !h.enabled }));
                       }}
-                      className={`w-10 h-5 rounded-full p-0.5 transition flex items-center cursor-pointer shrink-0 ${
-                        hookSeg.enabled ? 'bg-amber-400 justify-end' : 'bg-white/10 justify-start'
+                      className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center cursor-pointer shrink-0 ${
+                        hookSeg.enabled ? 'bg-[#EDEDED] justify-end' : 'bg-[#232325] border border-white/[0.10] justify-start'
                       }`}
                     >
-                      <span className={`w-4 h-4 rounded-full ${hookSeg.enabled ? 'bg-[#070A12]' : 'bg-slate-400'}`} />
+                      <span className={`w-4 h-4 rounded-full ${hookSeg.enabled ? 'bg-[#0F0F10]' : 'bg-[#85858B]'}`} />
                     </button>
                   </div>
 
                   {hookSeg.enabled && (
-                    <div className="space-y-2 pt-2 border-t border-white/[0.07]">
-                      <div className="flex items-center justify-between text-[11px] text-slate-400">
-                        <span>Hook Window</span>
-                        <span className="font-mono-tc text-amber-300">
+                    <div className="space-y-2 pt-2.5 border-t border-white/[0.07]">
+                      <div className="flex items-center justify-between text-[11px] text-[#85858B]">
+                        <span>Hook window</span>
+                        <span className="font-mono-tc text-[#E5A93B]">
                           {formatShortTime(hookSeg.start)} → {formatShortTime(hookSeg.end)} ({hookDuration.toFixed(1)}s)
                         </span>
                       </div>
                       <input
                         value={hookSeg.text}
                         onChange={(e) => setHookSeg({ ...hookSeg, text: e.target.value })}
-                        placeholder="Hook caption text..."
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#080C15] border border-white/10 focus:outline-none focus:border-amber-400/60"
+                        placeholder="Hook caption text"
+                        className="w-full h-9 px-3 rounded-[8px] bg-[#141415] border border-white/[0.10] text-[#EDEDED] focus:outline-none focus:border-white/30"
                       />
                     </div>
                   )}
 
                   {clipSentences.length > 0 && (
                     <details className="pt-1">
-                      <summary className="text-[11px] text-amber-300/90 hover:text-amber-200 cursor-pointer font-medium">
-                        Pick a spoken line from this clip as 0:00 Hook
+                      <summary className="text-[12px] text-[#A1A1A6] hover:text-[#EDEDED] cursor-pointer">
+                        Pick a spoken line as 0:00 hook
                       </summary>
                       <div className="mt-2 max-h-36 overflow-y-auto space-y-1 pr-1">
                         {clipSentences.map((s, idx) => (
@@ -1631,9 +1625,9 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                               seekTo(0);
                               playTone('tick');
                             }}
-                            className="w-full text-left px-2.5 py-1.5 rounded-lg bg-[#080C15] hover:bg-amber-400/15 border border-white/[0.05] hover:border-amber-400/40 text-[11px] text-slate-300 hover:text-amber-100 cursor-pointer transition line-clamp-2"
+                            className="w-full text-left px-2.5 py-2 rounded-[8px] bg-[#141415] hover:bg-[#232325] border border-white/[0.06] text-[12px] text-[#A1A1A6] hover:text-[#EDEDED] cursor-pointer transition-colors line-clamp-2"
                           >
-                            <span className="font-mono-tc text-amber-400 mr-1.5">{formatShortTime(Number(s.start_seconds))}</span>
+                            <span className="font-mono-tc text-[#E5A93B] mr-1.5">{formatShortTime(Number(s.start_seconds))}</span>
                             {String(s.text)}
                           </button>
                         ))}
@@ -1644,13 +1638,13 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
 
                 {/* Add Spoken Moment from Full Episode Transcript */}
                 {allEpisodeSegs.length > 0 && (
-                  <div className="p-3.5 rounded-xl bg-[#0F172A] border border-white/[0.08] space-y-2.5">
-                    <div className="font-semibold text-white">Add Spoken Moment to Timeline</div>
+                  <div className="p-4 rounded-[12px] bg-[#19191B] border border-white/[0.08] space-y-2.5">
+                    <div className="font-medium text-[13px] text-[#EDEDED]">Add moment from transcript</div>
                     <input
                       value={transcriptQuery}
                       onChange={(e) => setTranscriptQuery(e.target.value)}
-                      placeholder="Search transcript words..."
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-[#080C15] border border-white/10 text-[11px] focus:outline-none focus:border-sky-400/60"
+                      placeholder="Search transcript"
+                      className="w-full h-9 px-3 rounded-[8px] bg-[#141415] border border-white/[0.10] text-[12px] text-[#EDEDED] focus:outline-none focus:border-white/30"
                     />
                     <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
                       {filteredEpisodeSegs.slice(0, 30).map((s, idx) => (
@@ -1674,9 +1668,9 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                             setSelection({ kind: 'beat', id: newId });
                             playTone('tick');
                           }}
-                          className="w-full text-left px-2.5 py-1.5 rounded-lg bg-[#080C15] hover:bg-sky-500/15 border border-white/[0.05] hover:border-sky-400/40 text-[11px] text-slate-300 cursor-pointer line-clamp-2"
+                          className="w-full text-left px-2.5 py-2 rounded-[8px] bg-[#141415] hover:bg-[#232325] border border-white/[0.06] text-[12px] text-[#A1A1A6] hover:text-[#EDEDED] cursor-pointer transition-colors line-clamp-2"
                         >
-                          <span className="font-mono-tc text-sky-400 mr-1.5">{formatShortTime(Number(s.start_seconds))}</span>
+                          <span className="font-mono-tc text-[#85858B] mr-1.5">{formatShortTime(Number(s.start_seconds))}</span>
                           {String(s.text)}
                         </button>
                       ))}
@@ -1684,46 +1678,46 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                   </div>
                 )}
 
-                {/* Framing, Aspect Ratio & Watermark */}
-                <div className="p-3.5 rounded-xl bg-[#0F172A] border border-white/[0.08] space-y-3">
-                  <div className="font-semibold text-white">Canvas & Framing</div>
+                {/* Canvas, Framing & Watermark */}
+                <div className="p-4 rounded-[12px] bg-[#19191B] border border-white/[0.08] space-y-3">
+                  <div className="font-medium text-[13px] text-[#EDEDED]">Canvas & framing</div>
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">Aspect Ratio</label>
+                      <label className="block text-[11px] text-[#85858B] mb-1.5">Aspect ratio</label>
                       <Select
                         value={aspectRatio}
                         onChange={setAspectRatio}
                         size="sm"
                         className="w-full"
                         options={[
-                          { value: '9:16', label: '9:16 Vertical' },
-                          { value: '1:1', label: '1:1 Square' },
-                          { value: '16:9', label: '16:9 Wide' },
+                          { value: '9:16', label: '9:16 vertical' },
+                          { value: '1:1', label: '1:1 square' },
+                          { value: '16:9', label: '16:9 wide' },
                         ]}
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">Auto-Reframing</label>
+                      <label className="block text-[11px] text-[#85858B] mb-1.5">Reframing</label>
                       <Select
                         value={framingMode}
                         onChange={setFramingMode}
                         size="sm"
                         className="w-full"
                         options={[
-                          { value: 'auto', label: 'Auto Face Track' },
+                          { value: 'auto', label: 'Auto face track' },
                           { value: 'active_speaker', label: 'Speaker 9:16' },
-                          { value: 'split_2up', label: '2-Speaker Split' },
-                          { value: 'panel_safe', label: 'Group Panel Safe' },
-                          { value: 'manual_crop', label: 'Manual Crop' },
+                          { value: 'split_2up', label: '2-speaker split' },
+                          { value: 'panel_safe', label: 'Group panel safe' },
+                          { value: 'manual_crop', label: 'Manual crop' },
                         ]}
                       />
                     </div>
                   </div>
                   {framingMode === 'manual_crop' && (
                     <div>
-                      <div className="flex justify-between text-[11px] text-slate-400 mb-1">
-                        <span>Horizontal Pan</span>
-                        <span className="font-mono-tc text-white">{cropX}%</span>
+                      <div className="flex justify-between text-[11px] text-[#85858B] mb-1">
+                        <span>Horizontal pan</span>
+                        <span className="font-mono-tc text-[#EDEDED]">{cropX}%</span>
                       </div>
                       <input
                         type="range"
@@ -1731,32 +1725,30 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                         max={85}
                         value={cropX}
                         onChange={(e) => setCropX(Number(e.target.value))}
-                        className="w-full accent-sky-400"
+                        className="w-full accent-[#EDEDED]"
                       />
                     </div>
                   )}
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">Bang On Watermark</label>
+                    <label className="block text-[11px] text-[#85858B] mb-1.5">Watermark logo</label>
                     <Select
                       value={logoPosition}
                       onChange={setLogoPosition}
                       size="sm"
                       className="w-full"
                       options={[
-                        { value: 'top_right', label: 'Top Right' },
-                        { value: 'top_left', label: 'Top Left' },
-                        { value: 'bottom_right', label: 'Bottom Right' },
-                        { value: 'none', label: 'No Logo' },
+                        { value: 'top_right', label: 'Top right' },
+                        { value: 'top_left', label: 'Top left' },
+                        { value: 'bottom_right', label: 'Bottom right' },
+                        { value: 'none', label: 'No logo' },
                       ]}
                     />
                   </div>
                 </div>
 
                 {Boolean(clip.rationale) && (
-                  <div className="p-3 rounded-xl bg-violet-500/10 border border-violet-400/20 text-[11px] text-violet-200/90 leading-relaxed">
-                    <div className="font-semibold text-violet-300 mb-0.5 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5" /> Why AI Picked This Clip
-                    </div>
+                  <div className="p-3.5 rounded-[12px] bg-[#19191B] border border-white/[0.08] text-[12px] text-[#A1A1A6] leading-relaxed">
+                    <div className="font-medium text-[#EDEDED] mb-1">Selection notes</div>
                     {String(clip.rationale)}
                   </div>
                 )}
@@ -1767,22 +1759,22 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
             {inspectorTab === 'captions' && (
               <>
                 {previewMode === 'rendered' && captionsDirty && (
-                  <div className="p-2.5 rounded-xl bg-sky-500/10 border border-sky-400/30 flex items-center justify-between gap-2 text-[11px] text-sky-200">
-                    <span>Click Render Clip to burn updated captions, or preview live on Raw Source.</span>
+                  <div className="p-3 rounded-[10px] bg-[#19191B] border border-white/[0.12] flex items-center justify-between gap-2 text-[12px] text-[#A1A1A6]">
+                    <span>Render clip to burn edited captions, or preview on Raw source.</span>
                     <button
                       type="button"
                       onClick={() => setPreviewMode('source')}
-                      className="px-2 py-1 rounded-lg bg-sky-400 text-[#070A12] font-semibold shrink-0 cursor-pointer"
+                      className="h-7 px-2.5 btn-primary text-[11px] shrink-0 cursor-pointer"
                     >
-                      Live Preview
+                      Live preview
                     </button>
                   </div>
                 )}
-                <div className="p-3.5 rounded-xl bg-[#0F172A] border border-white/[0.08] space-y-3">
+                <div className="p-4 rounded-[12px] bg-[#19191B] border border-white/[0.08] space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
-                      <div className="font-semibold text-white">Burn Animated Captions</div>
-                      <div className="text-[11px] text-slate-400">Word-level synced social subtitles</div>
+                      <div className="font-medium text-[13px] text-[#EDEDED]">Burn captions</div>
+                      <div className="text-[12px] text-[#85858B]">Word-synced social subtitles</div>
                     </div>
                     <button
                       type="button"
@@ -1792,30 +1784,30 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                         setCaptionsEnabled((v) => !v);
                         setCaptionsDirty(true);
                       }}
-                      className={`w-10 h-5 rounded-full p-0.5 transition flex items-center cursor-pointer ${
-                        captionsEnabled ? 'bg-violet-400 justify-end' : 'bg-white/10 justify-start'
+                      className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center cursor-pointer ${
+                        captionsEnabled ? 'bg-[#EDEDED] justify-end' : 'bg-[#232325] border border-white/[0.10] justify-start'
                       }`}
                     >
-                      <span className={`w-4 h-4 rounded-full ${captionsEnabled ? 'bg-[#070A12]' : 'bg-slate-400'}`} />
+                      <span className={`w-4 h-4 rounded-full ${captionsEnabled ? 'bg-[#0F0F10]' : 'bg-[#85858B]'}`} />
                     </button>
                   </div>
 
                   {captionsEnabled && (
-                    <div className="space-y-3 pt-2 border-t border-white/[0.07]">
+                    <div className="space-y-3 pt-3 border-t border-white/[0.07]">
                       <div className="grid grid-cols-3 gap-1.5">
                         {[
-                          { id: 'karaoke_pop', label: 'Bold Pop' },
-                          { id: 'clean_box', label: 'Dark Box' },
+                          { id: 'karaoke_pop', label: 'Bold pop' },
+                          { id: 'clean_box', label: 'Dark box' },
                           { id: 'minimal', label: 'Minimal' },
                         ].map((st) => (
                           <button
                             key={st.id}
                             type="button"
                             onClick={() => setCaptionStyle(st.id as typeof captionStyle)}
-                            className={`py-2 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                            className={`h-8 rounded-[6px] border text-[12px] cursor-pointer transition-colors ${
                               captionStyle === st.id
-                                ? 'bg-violet-500/20 border-violet-400 text-violet-200'
-                                : 'bg-[#080C15] border-white/10 text-slate-400 hover:text-white'
+                                ? 'bg-[#232325] border-white/[0.20] text-[#EDEDED] font-medium'
+                                : 'bg-[#141415] border-white/[0.07] text-[#85858B] hover:text-[#EDEDED]'
                             }`}
                           >
                             {st.label}
@@ -1829,10 +1821,10 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                             key={pos}
                             type="button"
                             onClick={() => setCaptionPos(pos)}
-                            className={`py-1.5 rounded-lg border text-[11px] capitalize cursor-pointer ${
+                            className={`h-8 rounded-[6px] border text-[12px] capitalize cursor-pointer transition-colors ${
                               captionPos === pos
-                                ? 'bg-sky-500/20 border-sky-400 text-sky-200'
-                                : 'bg-[#080C15] border-white/10 text-slate-400'
+                                ? 'bg-[#232325] border-white/[0.20] text-[#EDEDED] font-medium'
+                                : 'bg-[#141415] border-white/[0.07] text-[#85858B] hover:text-[#EDEDED]'
                             }`}
                           >
                             {pos}
@@ -1841,15 +1833,15 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                       </div>
 
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] text-slate-400">Highlight Color</span>
-                        <div className="flex items-center gap-1.5">
+                        <span className="text-[12px] text-[#85858B]">Highlight color</span>
+                        <div className="flex items-center gap-2">
                           {HIGHLIGHT_COLORS.map((col) => (
                             <button
                               key={col.value}
                               type="button"
                               onClick={() => setCaptionColor(col.value)}
                               className={`w-5 h-5 rounded-full border-2 cursor-pointer ${
-                                captionColor === col.value ? 'border-white scale-110' : 'border-transparent'
+                                captionColor === col.value ? 'border-white' : 'border-transparent'
                               }`}
                               style={{ backgroundColor: col.value }}
                               title={col.label}
@@ -1859,9 +1851,9 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                       </div>
 
                       <div>
-                        <div className="flex justify-between text-[11px] text-slate-400 mb-1">
-                          <span>Font Size</span>
-                          <span className="font-mono-tc text-white">{captionFontSize}px</span>
+                        <div className="flex justify-between text-[12px] text-[#85858B] mb-1">
+                          <span>Font size</span>
+                          <span className="font-mono-tc text-[#EDEDED]">{captionFontSize}px</span>
                         </div>
                         <input
                           type="range"
@@ -1869,29 +1861,29 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                           max={76}
                           value={captionFontSize}
                           onChange={(e) => setCaptionFontSize(Number(e.target.value))}
-                          className="w-full accent-violet-400"
+                          className="w-full accent-[#EDEDED]"
                         />
                       </div>
                     </div>
                   )}
                 </div>
 
-                {/* Selected Caption Cue + Full Cue List */}
+                {/* Caption Cues */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-white">Caption Cues ({cues.length})</span>
+                    <span className="font-medium text-[13px] text-[#EDEDED]">Caption cues ({cues.length})</span>
                     <button
                       type="button"
                       onClick={addNewCue}
-                      className="px-2.5 py-1 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 text-violet-200 text-[11px] flex items-center gap-1 cursor-pointer"
+                      className="h-7 px-2.5 btn-secondary text-[11px] inline-flex items-center gap-1 cursor-pointer"
                     >
-                      <Plus className="w-3 h-3" /> Add Cue
+                      <Plus className="w-3 h-3" strokeWidth={1.5} /> Add cue
                     </button>
                   </div>
 
                   {cues.length === 0 ? (
-                    <div className="p-4 rounded-xl bg-[#0F172A] border border-white/[0.06] text-center text-[11px] text-slate-500">
-                      No caption cues yet. Click <strong>Add Cue</strong> to add text at the playhead.
+                    <div className="p-4 rounded-[10px] bg-[#19191B] border border-white/[0.07] text-center text-[12px] text-[#85858B]">
+                      No caption cues yet. Add a cue at the playhead.
                     </div>
                   ) : (
                     <div className="space-y-2">
@@ -1904,12 +1896,12 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                               setSelection({ kind: 'cue', id: cue.id });
                               seekTo(hookDuration + cue.start_seconds);
                             }}
-                            className={`p-2.5 rounded-xl border space-y-2 cursor-pointer transition ${
-                              isSel ? 'bg-violet-500/15 border-violet-400/60' : 'bg-[#0F172A] border-white/[0.06] hover:border-white/15'
+                            className={`p-3 rounded-[10px] border space-y-2 cursor-pointer transition-colors ${
+                              isSel ? 'bg-[#232325] border-white/[0.20]' : 'bg-[#19191B] border-white/[0.07] hover:border-white/[0.14]'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono-tc text-[10px] text-violet-300">
+                              <span className="font-mono-tc text-[11px] text-[#85858B]">
                                 {formatShortTime(hookDuration + cue.start_seconds)} → {formatShortTime(hookDuration + cue.end_seconds)}
                               </span>
                               <button
@@ -1920,9 +1912,9 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                                   setCues((prev) => prev.filter((x) => x.id !== cue.id));
                                   setCaptionsDirty(true);
                                 }}
-                                className="p-1 text-slate-500 hover:text-rose-400 cursor-pointer"
+                                className="p-1 text-[#85858B] hover:text-[#E5484D] cursor-pointer"
                               >
-                                <Trash2 className="w-3 h-3" />
+                                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                               </button>
                             </div>
                             <input
@@ -1932,7 +1924,7 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                                 setCues((prev) => prev.map((x) => (x.id === cue.id ? { ...x, text: e.target.value } : x)));
                                 setCaptionsDirty(true);
                               }}
-                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#080C15] border border-white/10 text-xs text-white focus:outline-none focus:border-violet-400/60"
+                              className="w-full h-8 px-2.5 rounded-[6px] bg-[#141415] border border-white/[0.08] text-[12px] text-[#EDEDED] focus:outline-none focus:border-white/30"
                             />
                           </div>
                         );
@@ -1943,10 +1935,10 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
               </>
             )}
 
-            {/* TAB 3: B-ROLL & OVERLAYS */}
+            {/* TAB 3: B-ROLL */}
             {inspectorTab === 'media' && (
               <>
-                <label className="block border-2 border-dashed border-white/15 hover:border-emerald-400/60 rounded-xl p-5 text-center cursor-pointer bg-[#0F172A]/60 transition">
+                <label className="block border border-dashed border-white/[0.14] hover:border-white/30 rounded-[12px] p-5 text-center cursor-pointer bg-[#19191B] transition-colors">
                   <input
                     type="file"
                     accept="image/*,video/*"
@@ -1958,16 +1950,16 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                       e.target.value = '';
                     }}
                   />
-                  <Upload className="w-5 h-5 mx-auto text-emerald-400 mb-1.5" />
-                  <div className="font-medium text-white">
-                    {uploading === 'media' ? 'Uploading media...' : 'Upload Image, Graphic or B-Roll'}
+                  <Upload className="w-5 h-5 mx-auto text-[#A1A1A6] mb-2" strokeWidth={1.5} />
+                  <div className="font-medium text-[13px] text-[#EDEDED]">
+                    {uploading === 'media' ? 'Uploading media...' : 'Upload image or B-roll'}
                   </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">Drops onto V2 B-Roll right at the blue playhead</div>
+                  <div className="text-[12px] text-[#85858B] mt-0.5">Adds to V2 B-roll at the playhead</div>
                 </label>
 
                 {overlays.length > 0 && (
                   <div className="space-y-2">
-                    <div className="font-semibold text-white">On Timeline ({overlays.length})</div>
+                    <div className="font-medium text-[13px] text-[#EDEDED]">On timeline ({overlays.length})</div>
                     {overlays.map((ov) => (
                       <div
                         key={ov.id}
@@ -1975,12 +1967,12 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                           setSelection({ kind: 'overlay', id: ov.id });
                           seekTo(ov.start);
                         }}
-                        className={`p-3 rounded-xl border space-y-2.5 cursor-pointer ${
-                          selectedOverlay?.id === ov.id ? 'bg-emerald-500/12 border-emerald-400/50' : 'bg-[#0F172A] border-white/[0.07]'
+                        className={`p-3 rounded-[10px] border space-y-2.5 cursor-pointer ${
+                          selectedOverlay?.id === ov.id ? 'bg-[#232325] border-white/[0.20]' : 'bg-[#19191B] border-white/[0.07]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-medium text-white truncate">{ov.fileName}</span>
+                          <span className="font-medium text-[#EDEDED] truncate">{ov.fileName}</span>
                           <button
                             type="button"
                             onClick={(e) => {
@@ -1988,13 +1980,13 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                               pushUndo();
                               setOverlays((prev) => prev.filter((x) => x.id !== ov.id));
                             }}
-                            className="p-1 text-slate-500 hover:text-rose-400 cursor-pointer"
+                            className="p-1 text-[#85858B] hover:text-[#E5484D] cursor-pointer"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                           </button>
                         </div>
                         <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-mono-tc text-emerald-300">
+                          <span className="font-mono-tc text-[#85858B]">
                             {formatShortTime(ov.start)} → {formatShortTime(ov.end)}
                           </span>
                           <Select
@@ -2007,9 +1999,9 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                               )
                             }
                             options={[
-                              { value: 'pip_top', label: 'Top Card' },
-                              { value: 'pip_bottom', label: 'Lower Card' },
-                              { value: 'fullscreen', label: 'Full Cutaway' },
+                              { value: 'pip_top', label: 'Top card' },
+                              { value: 'pip_bottom', label: 'Lower card' },
+                              { value: 'fullscreen', label: 'Full cutaway' },
                             ]}
                           />
                         </div>
@@ -2019,18 +2011,18 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                 )}
 
                 {visualAssets.length > 0 && (
-                  <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
-                    <div className="text-[11px] text-slate-400">Or insert from Episode Media</div>
+                  <div className="space-y-1.5 pt-2 border-t border-white/[0.08]">
+                    <div className="text-[12px] text-[#85858B]">Episode media</div>
                     <div className="space-y-1 max-h-40 overflow-y-auto">
                       {visualAssets.map((a) => (
                         <button
                           key={String(a.id)}
                           type="button"
                           onClick={() => addExistingMediaToTimeline(a)}
-                          className="w-full px-3 py-2 rounded-lg bg-[#0F172A] hover:bg-emerald-500/15 border border-white/[0.06] flex items-center justify-between text-left cursor-pointer"
+                          className="w-full px-3 py-2 rounded-[8px] bg-[#19191B] hover:bg-[#232325] border border-white/[0.07] flex items-center justify-between text-left cursor-pointer transition-colors"
                         >
-                          <span className="truncate text-slate-200">{String(a.file_name)}</span>
-                          <span className="text-[10px] text-emerald-400 font-medium shrink-0 ml-2">+ Add</span>
+                          <span className="truncate text-[#EDEDED]">{String(a.file_name)}</span>
+                          <span className="text-[11px] text-[#A1A1A6] shrink-0 ml-2">Add</span>
                         </button>
                       ))}
                     </div>
@@ -2042,7 +2034,7 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
             {/* TAB 4: BACKGROUND MUSIC */}
             {inspectorTab === 'music' && (
               <>
-                <label className="block border-2 border-dashed border-white/15 hover:border-rose-400/60 rounded-xl p-5 text-center cursor-pointer bg-[#0F172A]/60 transition">
+                <label className="block border border-dashed border-white/[0.14] hover:border-white/30 rounded-[12px] p-5 text-center cursor-pointer bg-[#19191B] transition-colors">
                   <input
                     type="file"
                     accept="audio/*"
@@ -2054,19 +2046,19 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                       e.target.value = '';
                     }}
                   />
-                  <Music className="w-5 h-5 mx-auto text-rose-400 mb-1.5" />
-                  <div className="font-medium text-white">
-                    {uploading === 'music' ? 'Uploading audio...' : 'Upload Background Music (MP3 / WAV)'}
+                  <Music className="w-5 h-5 mx-auto text-[#A1A1A6] mb-2" strokeWidth={1.5} />
+                  <div className="font-medium text-[13px] text-[#EDEDED]">
+                    {uploading === 'music' ? 'Uploading audio...' : 'Upload background music'}
                   </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">Mixed cleanly beneath dialogue on render</div>
+                  <div className="text-[12px] text-[#85858B] mt-0.5">Mixed underneath speech on render</div>
                 </label>
 
                 {musicTrack && (
-                  <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-400/30 space-y-3">
+                  <div className="p-4 rounded-[12px] bg-[#19191B] border border-white/[0.10] space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <Music className="w-4 h-4 text-rose-400 shrink-0" />
-                        <span className="font-semibold text-white truncate">{musicTrack.fileName}</span>
+                        <Music className="w-4 h-4 text-[#A1A1A6] shrink-0" strokeWidth={1.5} />
+                        <span className="font-medium text-[#EDEDED] truncate">{musicTrack.fileName}</span>
                       </div>
                       <button
                         type="button"
@@ -2074,15 +2066,15 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                           pushUndo();
                           setMusicTrack(null);
                         }}
-                        className="p-1 text-slate-400 hover:text-rose-300 cursor-pointer"
+                        className="p-1 text-[#85858B] hover:text-[#E5484D] cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                       </button>
                     </div>
                     <div>
-                      <div className="flex justify-between text-[11px] text-slate-300 mb-1">
-                        <span>Music Volume (under speech)</span>
-                        <span className="font-mono-tc">{Math.round(musicTrack.volume * 100)}%</span>
+                      <div className="flex justify-between text-[12px] text-[#85858B] mb-1">
+                        <span>Music volume</span>
+                        <span className="font-mono-tc text-[#EDEDED]">{Math.round(musicTrack.volume * 100)}%</span>
                       </div>
                       <input
                         type="range"
@@ -2090,24 +2082,24 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                         max={60}
                         value={Math.round(musicTrack.volume * 100)}
                         onChange={(e) => setMusicTrack({ ...musicTrack, volume: Number(e.target.value) / 100 })}
-                        className="w-full accent-rose-400"
+                        className="w-full accent-[#EDEDED]"
                       />
                     </div>
                   </div>
                 )}
 
                 {audioAssets.length > 0 && (
-                  <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
-                    <div className="text-[11px] text-slate-400">Or pick from Episode Audio</div>
+                  <div className="space-y-1.5 pt-2 border-t border-white/[0.08]">
+                    <div className="text-[12px] text-[#85858B]">Episode audio</div>
                     {audioAssets.map((a) => (
                       <button
                         key={String(a.id)}
                         type="button"
                         onClick={() => addExistingMediaToTimeline(a)}
-                        className="w-full px-3 py-2 rounded-lg bg-[#0F172A] hover:bg-rose-500/15 border border-white/[0.06] flex items-center justify-between text-left cursor-pointer"
+                        className="w-full px-3 py-2 rounded-[8px] bg-[#19191B] hover:bg-[#232325] border border-white/[0.07] flex items-center justify-between text-left cursor-pointer transition-colors"
                       >
-                        <span className="truncate text-slate-200">{String(a.file_name)}</span>
-                        <span className="text-[10px] text-rose-300 font-medium shrink-0 ml-2">Use Track</span>
+                        <span className="truncate text-[#EDEDED]">{String(a.file_name)}</span>
+                        <span className="text-[11px] text-[#A1A1A6] shrink-0 ml-2">Use track</span>
                       </button>
                     ))}
                   </div>
@@ -2118,52 +2110,55 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
         </aside>
       </div>
 
-      {/* PRO MULTI-TRACK NLE TIMELINE (Smooth Draggable Playhead, Zoom, Trim Handles, Split & Waveforms!) */}
-      <section className="h-[268px] shrink-0 bg-[#090E1A] border-t border-white/[0.09] flex flex-col">
+      {/* PRO GRAPHITE MULTI-TRACK NLE TIMELINE */}
+      <section className="h-[268px] shrink-0 bg-[#141415] border-t border-white/[0.08] flex flex-col">
         {/* NLE Action Toolbar */}
-        <div className="h-10 shrink-0 px-3 bg-[#0B111E] border-b border-white/[0.07] flex items-center justify-between gap-3 text-[11px]">
+        <div className="h-10 shrink-0 px-3 bg-[#19191B] border-b border-white/[0.08] flex items-center justify-between gap-3 text-[12px]">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={splitAtPlayhead}
-              className="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-sky-500/20 hover:text-sky-200 text-slate-200 inline-flex items-center gap-1.5 cursor-pointer transition"
+              className="h-7 px-2.5 btn-secondary text-[12px] inline-flex items-center gap-1.5 cursor-pointer"
               title="Split video cut at playhead (S)"
             >
-              <Scissors className="w-3.5 h-3.5 text-sky-400" /> Split <span className="text-[9px] text-slate-500 font-mono-tc">S</span>
+              <Scissors className="w-3.5 h-3.5 text-[#A1A1A6]" strokeWidth={1.5} />
+              <span>Split</span>
+              <span className="keycap">S</span>
             </button>
             <button
               type="button"
               disabled={!selection}
               onClick={deleteSelected}
-              className="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-rose-500/20 hover:text-rose-200 disabled:opacity-35 text-slate-200 inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed transition"
+              className="h-7 px-2.5 btn-secondary disabled:opacity-35 text-[12px] inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
               title="Delete selected item (Backspace)"
             >
-              <Trash2 className="w-3.5 h-3.5" /> Delete
+              <Trash2 className="w-3.5 h-3.5 text-[#A1A1A6]" strokeWidth={1.5} /> Delete
             </button>
             <button
               type="button"
               onClick={addNewCue}
-              className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-violet-500/20 hover:text-violet-200 text-slate-300 inline-flex items-center gap-1 cursor-pointer transition"
+              className="h-7 px-2.5 btn-secondary text-[12px] inline-flex items-center gap-1 cursor-pointer"
             >
-              <Plus className="w-3 h-3 text-violet-400" /> Caption
+              <Plus className="w-3.5 h-3.5 text-[#A1A1A6]" strokeWidth={1.5} /> Caption
             </button>
-            <span className="h-4 w-px bg-white/10 mx-0.5" />
+            <span className="h-4 w-px bg-white/[0.08] mx-0.5" />
             <button
               type="button"
               onClick={() => setSnapEnabled((s) => !s)}
-              className={`px-2 py-1 rounded-lg border inline-flex items-center gap-1 cursor-pointer transition ${
+              className={`h-7 px-2.5 rounded-[8px] border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                 snapEnabled
-                  ? 'bg-sky-500/15 border-sky-400/40 text-sky-300'
-                  : 'bg-white/[0.03] border-white/[0.07] text-slate-500 hover:text-slate-300'
+                  ? 'bg-[#232325] border-white/[0.16] text-[#EDEDED]'
+                  : 'bg-transparent border-white/[0.07] text-[#85858B] hover:text-[#EDEDED]'
               }`}
-              title="Magnetic snap playhead & clips to edges"
+              title="Snap playhead & clips to edges"
             >
-              <Magnet className="w-3 h-3" /> Snap
+              <Magnet className="w-3.5 h-3.5" strokeWidth={1.5} /> Snap
             </button>
           </div>
 
-          <div className="hidden md:flex items-center gap-2 text-[10px] text-slate-500">
-            <span>Drag blue handle to scrub · Drag clip edges to trim · Space to play</span>
+          <div className="hidden md:flex items-center gap-2 text-[11px] text-[#85858B]">
+            <span>Drag playhead to scrub · Drag edges to trim</span>
+            <span className="keycap">Space</span>
           </div>
 
           {/* Zoom Controls */}
@@ -2171,10 +2166,10 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
             <button
               type="button"
               onClick={() => setPxPerSec((z) => Math.max(12, Math.round(z * 0.78)))}
-              className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
+              className="h-7 w-7 rounded-[6px] hover:bg-[#232325] text-[#85858B] hover:text-[#EDEDED] inline-flex items-center justify-center cursor-pointer"
               title="Zoom out"
             >
-              <ZoomOut className="w-3.5 h-3.5" />
+              <ZoomOut className="w-3.5 h-3.5" strokeWidth={1.5} />
             </button>
             <input
               type="range"
@@ -2182,24 +2177,24 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
               max={120}
               value={pxPerSec}
               onChange={(e) => setPxPerSec(Number(e.target.value))}
-              className="w-24 accent-sky-400 cursor-pointer"
+              className="w-24 accent-[#EDEDED] cursor-pointer"
               title="Timeline zoom"
             />
             <button
               type="button"
               onClick={() => setPxPerSec((z) => Math.min(120, Math.round(z * 1.28)))}
-              className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
+              className="h-7 w-7 rounded-[6px] hover:bg-[#232325] text-[#85858B] hover:text-[#EDEDED] inline-flex items-center justify-center cursor-pointer"
               title="Zoom in"
             >
-              <ZoomIn className="w-3.5 h-3.5" />
+              <ZoomIn className="w-3.5 h-3.5" strokeWidth={1.5} />
             </button>
             <button
               type="button"
               onClick={fitTimelineToView}
-              className="px-2 py-1 rounded-md bg-white/[0.06] hover:bg-white/12 text-[10px] text-slate-300 inline-flex items-center gap-1 cursor-pointer"
-              title="Fit entire clip to timeline width"
+              className="h-7 px-2.5 btn-secondary text-[11px] inline-flex items-center gap-1 cursor-pointer"
+              title="Fit clip to view"
             >
-              <Maximize2 className="w-3 h-3" /> Fit
+              <Maximize2 className="w-3 h-3 text-[#A1A1A6]" strokeWidth={1.5} /> Fit
             </button>
           </div>
         </div>
@@ -2207,27 +2202,27 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
         {/* Sticky Track Labels + Scrollable Zoomable Canvas */}
         <div className="flex-1 min-h-0 flex overflow-hidden">
           {/* Left Track Headers */}
-          <div className="w-36 shrink-0 border-r border-white/[0.08] bg-[#070B14] flex flex-col text-[11px] z-20">
-            <div className="h-7 px-3 flex items-center justify-between text-[10px] font-mono-tc text-slate-500 border-b border-white/[0.07]">
-              <span>TRACKS</span>
-              <span className="text-slate-600">{beatSpans.length} cut{beatSpans.length === 1 ? '' : 's'}</span>
+          <div className="w-36 shrink-0 border-r border-white/[0.08] bg-[#0F0F10] flex flex-col text-[12px] z-20">
+            <div className="h-7 px-3 flex items-center justify-between text-[11px] font-mono-tc text-[#85858B] border-b border-white/[0.08]">
+              <span>Tracks</span>
+              <span>{beatSpans.length}</span>
             </div>
             <button
               type="button"
               onClick={() => setInspectorTab('media')}
-              className="h-10 px-3 flex items-center gap-2 text-emerald-300/90 border-b border-white/[0.05] hover:bg-white/[0.03] cursor-pointer text-left"
+              className="h-10 px-3 flex items-center gap-2 text-[#A1A1A6] hover:text-[#EDEDED] border-b border-white/[0.06] hover:bg-white/[0.03] cursor-pointer text-left transition-colors"
             >
-              <Layers className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate font-medium">V2 · B-Roll</span>
+              <Layers className="w-3.5 h-3.5 text-[#85858B] shrink-0" strokeWidth={1.5} />
+              <span className="truncate">V2 · B-roll</span>
             </button>
-            <div className="h-11 px-3 flex items-center justify-between gap-1 text-violet-300/90 border-b border-white/[0.05] hover:bg-white/[0.03]">
+            <div className="h-11 px-3 flex items-center justify-between gap-1 text-[#A1A1A6] border-b border-white/[0.06] hover:bg-white/[0.03] transition-colors">
               <button
                 type="button"
                 onClick={() => setInspectorTab('captions')}
-                className="flex items-center gap-2 min-w-0 cursor-pointer text-left"
+                className="flex items-center gap-2 min-w-0 cursor-pointer text-left hover:text-[#EDEDED]"
               >
-                <Type className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate font-medium">T1 · Captions</span>
+                <Type className="w-3.5 h-3.5 text-[#85858B] shrink-0" strokeWidth={1.5} />
+                <span className="truncate">T1 · Captions</span>
               </button>
               <button
                 type="button"
@@ -2235,27 +2230,27 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                   setCaptionsEnabled((v) => !v);
                   setCaptionsDirty(true);
                 }}
-                className="p-1 text-slate-400 hover:text-white cursor-pointer"
+                className="p-1 text-[#85858B] hover:text-[#EDEDED] cursor-pointer"
                 title={captionsEnabled ? 'Hide captions' : 'Show captions'}
               >
-                {captionsEnabled ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3 text-slate-600" />}
+                {captionsEnabled ? <Eye className="w-3.5 h-3.5" strokeWidth={1.5} /> : <EyeOff className="w-3.5 h-3.5 opacity-50" strokeWidth={1.5} />}
               </button>
             </div>
             <button
               type="button"
               onClick={() => setInspectorTab('edit')}
-              className="h-16 px-3 flex items-center gap-2 text-sky-300 border-b border-white/[0.05] hover:bg-white/[0.03] cursor-pointer text-left"
+              className="h-16 px-3 flex items-center gap-2 text-[#EDEDED] font-medium border-b border-white/[0.06] hover:bg-white/[0.03] cursor-pointer text-left transition-colors"
             >
-              <Film className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate font-semibold">V1 · Video</span>
+              <Film className="w-3.5 h-3.5 text-[#A1A1A6] shrink-0" strokeWidth={1.5} />
+              <span className="truncate">V1 · Video</span>
             </button>
             <button
               type="button"
               onClick={() => setInspectorTab('music')}
-              className="h-10 px-3 flex items-center gap-2 text-rose-300/90 hover:bg-white/[0.03] cursor-pointer text-left"
+              className="h-10 px-3 flex items-center gap-2 text-[#A1A1A6] hover:text-[#EDEDED] hover:bg-white/[0.03] cursor-pointer text-left transition-colors"
             >
-              <Music className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate font-medium">A1 · Music</span>
+              <Music className="w-3.5 h-3.5 text-[#85858B] shrink-0" strokeWidth={1.5} />
+              <span className="truncate">A1 · Music</span>
             </button>
           </div>
 
@@ -2268,17 +2263,17 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                 setPxPerSec((z) => Math.max(12, Math.min(120, Math.round(z - e.deltaY * 0.08))));
               }
             }}
-            className="flex-1 overflow-x-auto overflow-y-hidden relative bg-[#080C16]"
+            className="flex-1 overflow-x-auto overflow-y-hidden relative bg-[#141415]"
           >
             <div
               ref={trackAreaRef}
               style={{ width: `${timelinePxWidth}px` }}
               className="relative min-h-full"
             >
-              {/* 1. Interactive Timecode Ruler — click OR hold & drag anywhere to scrub smoothly! */}
+              {/* 1. Interactive Timecode Ruler */}
               <div
                 onPointerDown={startScrub}
-                className="h-7 border-b border-white/[0.08] bg-[#0B1020] relative cursor-ew-resize"
+                className="h-7 border-b border-white/[0.08] bg-[#0F0F10] relative cursor-ew-resize"
               >
                 {Array.from({ length: Math.ceil(totalDuration / minorStep) + 1 }).map((_, idx) => {
                   const t = Number((idx * minorStep).toFixed(2));
@@ -2290,9 +2285,9 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                       style={{ left: `${t * pxPerSec}px` }}
                       className="absolute bottom-0 pointer-events-none"
                     >
-                      <div className={`w-px ${isMajor ? 'h-3 bg-slate-500/80' : 'h-1.5 bg-slate-700/80'}`} />
+                      <div className={`w-px ${isMajor ? 'h-3 bg-[#85858B]/60' : 'h-1.5 bg-white/[0.12]'}`} />
                       {isMajor && (
-                        <span className="absolute -top-3.5 left-1 font-mono-tc text-[9px] text-slate-400 whitespace-nowrap">
+                        <span className="absolute -top-3.5 left-1 font-mono-tc text-[10px] text-[#85858B] whitespace-nowrap">
                           {fmtRulerTick(t)}
                         </span>
                       )}
@@ -2306,11 +2301,11 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                 onPointerDown={(e) => {
                   if (e.target === e.currentTarget) startScrub(e);
                 }}
-                className="h-10 border-b border-white/[0.05] relative"
+                className="h-10 border-b border-white/[0.06] relative"
               >
                 {overlays.length === 0 ? (
-                  <div className="h-full flex items-center pl-3 pointer-events-none text-[10px] text-slate-600">
-                    Drop B-roll or images from the B-Roll tab
+                  <div className="h-full flex items-center pl-3 pointer-events-none text-[11px] text-[#85858B]/60">
+                    Add B-roll or images from the B-roll tab
                   </div>
                 ) : (
                   overlays.map((ov) => {
@@ -2326,22 +2321,20 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                           setInspectorTab('media');
                           startItemDrag(e, 'move-overlay', ov.start, ov.end, ov.id);
                         }}
-                        className={`group absolute top-1.5 h-7 rounded-md px-2.5 flex items-center text-[10px] font-medium overflow-hidden cursor-grab active:cursor-grabbing border transition-colors ${
+                        className={`group absolute top-1.5 h-7 rounded-[6px] px-2.5 flex items-center text-[11px] font-medium overflow-hidden cursor-grab active:cursor-grabbing border transition-colors ${
                           isSel
-                            ? 'bg-emerald-500/35 border-emerald-300 text-white shadow'
-                            : 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100 hover:bg-emerald-500/28'
+                            ? 'bg-[#4CC38A]/25 border-[#4CC38A] text-[#EDEDED]'
+                            : 'bg-[#4CC38A]/12 border-[#4CC38A]/35 text-[#EDEDED]/90 hover:bg-[#4CC38A]/20'
                         }`}
                       >
                         <div
                           onPointerDown={(e) => startItemDrag(e, 'trim-overlay-l', ov.start, ov.end, ov.id)}
-                          className="absolute left-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-emerald-300/60"
-                          title="Drag to trim start"
+                          className="absolute left-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-[#4CC38A]/50"
                         />
                         <span className="truncate pointer-events-none">{ov.fileName}</span>
                         <div
                           onPointerDown={(e) => startItemDrag(e, 'trim-overlay-r', ov.start, ov.end, ov.id)}
-                          className="absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-emerald-300/60"
-                          title="Drag to trim end"
+                          className="absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize hover:bg-[#4CC38A]/50"
                         />
                       </div>
                     );
@@ -2349,12 +2342,12 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                 )}
               </div>
 
-              {/* 3. T1: Captions Track (Exact pixel coordinates, zero overlap, drag to move & trim!) */}
+              {/* 3. T1: Captions Track */}
               <div
                 onPointerDown={(e) => {
                   if (e.target === e.currentTarget) startScrub(e);
                 }}
-                className="h-11 border-b border-white/[0.05] relative"
+                className="h-11 border-b border-white/[0.06] relative"
               >
                 {captionsEnabled ? (
                   cues.map((cue) => {
@@ -2371,92 +2364,85 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                           startItemDrag(e, 'move-cue', cue.start_seconds, cue.end_seconds, cue.id);
                         }}
                         title={cue.text}
-                        className={`group absolute top-2 h-7 rounded-md px-2 flex items-center text-[10px] overflow-hidden cursor-grab active:cursor-grabbing border transition-colors ${
+                        className={`group absolute top-2 h-7 rounded-[6px] px-2 flex items-center text-[11px] overflow-hidden cursor-grab active:cursor-grabbing border transition-colors ${
                           isSel
-                            ? 'bg-violet-500/45 border-violet-300 text-white shadow'
-                            : 'bg-violet-500/20 border-violet-400/40 text-violet-100 hover:bg-violet-500/30'
+                            ? 'bg-[#2E2E32] border-[#EDEDED]/60 text-[#EDEDED]'
+                            : 'bg-[#232325] border-white/[0.10] text-[#A1A1A6] hover:text-[#EDEDED] hover:border-white/[0.18]'
                         }`}
                       >
                         <div
                           onPointerDown={(e) => startItemDrag(e, 'trim-cue-l', cue.start_seconds, cue.end_seconds, cue.id)}
-                          className="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize hover:bg-violet-300/70"
+                          className="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize hover:bg-white/30"
                         />
                         <span className="truncate pointer-events-none">{cue.text}</span>
                         <div
                           onPointerDown={(e) => startItemDrag(e, 'trim-cue-r', cue.start_seconds, cue.end_seconds, cue.id)}
-                          className="absolute right-0 top-0 bottom-0 w-1.5 cursor-ew-resize hover:bg-violet-300/70"
+                          className="absolute right-0 top-0 bottom-0 w-1.5 cursor-ew-resize hover:bg-white/30"
                         />
                       </div>
                     );
                   })
                 ) : (
-                  <div className="h-full flex items-center pl-3 pointer-events-none text-[10px] text-slate-600">
-                    Captions hidden — click the eye icon to enable
+                  <div className="h-full flex items-center pl-3 pointer-events-none text-[11px] text-[#85858B]/60">
+                    Captions hidden
                   </div>
                 )}
               </div>
 
-              {/* 4. V1: Main Video & Hook Track (Sequential magnetic blocks + real waveform + draggable trim handles!) */}
+              {/* 4. V1: Main Video & Hook Track */}
               <div
                 onPointerDown={(e) => {
                   if (e.target === e.currentTarget) startScrub(e);
                 }}
-                className="h-16 border-b border-white/[0.05] relative"
+                className="h-16 border-b border-white/[0.06] relative"
               >
-                {/* Cold-Open Hook Block at 0:00 */}
                 {hookSeg.enabled && hookDuration > 0 && (
                   <div
-                    style={{ left: '0px', width: `${Math.max(36, hookDuration * pxPerSec - 2)}px` }}
+                    style={{ left: '0px', width: `${Math.max(38, hookDuration * pxPerSec - 2)}px` }}
                     onClick={(e) => {
                       e.stopPropagation();
                       setSelection({ kind: 'hook' });
                       setInspectorTab('edit');
                     }}
-                    className={`group absolute top-2 h-12 rounded-lg overflow-hidden border cursor-pointer transition-colors ${
+                    className={`group absolute top-2 h-12 rounded-[8px] overflow-hidden border cursor-pointer transition-colors ${
                       selection?.kind === 'hook'
-                        ? 'bg-amber-500/25 border-amber-300 shadow-[0_0_0_1px_rgba(252,211,77,0.4)]'
-                        : 'bg-amber-500/15 border-amber-400/60 hover:bg-amber-500/22'
+                        ? 'bg-[#E5A93B]/20 border-[#E5A93B]'
+                        : 'bg-[#E5A93B]/10 border-[#E5A93B]/45 hover:bg-[#E5A93B]/16'
                     }`}
-                    title={`Cold-Open Hook (${hookDuration.toFixed(1)}s): ${hookSeg.text}`}
+                    title={`Cold-open hook (${hookDuration.toFixed(1)}s): ${hookSeg.text}`}
                   >
-                    <div className="px-2.5 pt-1 flex items-center justify-between gap-1 text-[10px] font-semibold text-amber-200">
-                      <span className="truncate">HOOK</span>
-                      <span className="font-mono-tc text-amber-300/80 shrink-0">{hookDuration.toFixed(1)}s</span>
+                    <div className="px-2.5 pt-1 flex items-center justify-between gap-1 text-[11px] font-medium text-[#E5A93B]">
+                      <span className="truncate">Hook</span>
+                      <span className="font-mono-tc opacity-80 shrink-0">{hookDuration.toFixed(1)}s</span>
                     </div>
-                    {renderWaveformBars(0, hookDuration, 'bg-amber-300')}
+                    {renderWaveformBars(0, hookDuration, 'bg-[#E5A93B]')}
                     <div
                       onPointerDown={(e) => startItemDrag(e, 'trim-hook-l', hookSeg.start, hookSeg.end)}
-                      className="absolute left-0 top-0 bottom-0 w-2 cursor-ew-resize bg-amber-300/0 group-hover:bg-amber-300/45 flex items-center justify-center"
-                      title="Drag to trim hook start"
+                      className="absolute left-0 top-0 bottom-0 w-2 cursor-ew-resize bg-transparent group-hover:bg-[#E5A93B]/35 flex items-center justify-center"
                     >
-                      <span className="w-0.5 h-5 rounded-full bg-amber-200/70 opacity-0 group-hover:opacity-100" />
+                      <span className="w-0.5 h-5 rounded-full bg-[#E5A93B] opacity-0 group-hover:opacity-100" />
                     </div>
                     <div
                       onPointerDown={(e) => startItemDrag(e, 'trim-hook-r', hookSeg.start, hookSeg.end)}
-                      className="absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize bg-amber-300/0 group-hover:bg-amber-300/45 flex items-center justify-center"
-                      title="Drag to trim hook end"
+                      className="absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize bg-transparent group-hover:bg-[#E5A93B]/35 flex items-center justify-center"
                     >
-                      <span className="w-0.5 h-5 rounded-full bg-amber-200/70 opacity-0 group-hover:opacity-100" />
+                      <span className="w-0.5 h-5 rounded-full bg-[#E5A93B] opacity-0 group-hover:opacity-100" />
                     </div>
                   </div>
                 )}
 
-                {/* Sequential Stitched Story Beats */}
                 {beatSpans.map((sp) => {
                   const left = sp.outStart * pxPerSec;
-                  const width = Math.max(36, sp.dur * pxPerSec - 2);
+                  const width = Math.max(38, sp.dur * pxPerSec - 2);
                   const isSel = selection?.kind === 'beat' && selection.id === sp.beat.id;
                   return (
                     <React.Fragment key={sp.beat.id}>
-                      {/* Sleek Cut-Seam Marker where boring filler was skipped! */}
                       {sp.gapFromPrev >= 1.0 && (
                         <div
-                          style={{ left: `${left - 6}px` }}
-                          title={`Smart jump-cut: skipped ${sp.gapFromPrev}s of filler`}
-                          className="absolute top-0.5 z-10 w-3 h-3 rounded-full bg-[#090E1A] border border-amber-400/80 flex items-center justify-center text-[7px] text-amber-300 pointer-events-auto"
-                        >
-                          ✂
-                        </div>
+                          style={{ left: `${left - 5}px` }}
+                          title={`Jump cut · skipped ${sp.gapFromPrev}s`}
+                          className="absolute top-1 z-10 w-2.5 h-2.5 rounded-full bg-[#141415] border border-[#E5A93B]/80 pointer-events-auto"
+                        />
                       )}
                       <div
                         style={{ left: `${left}px`, width: `${width}px` }}
@@ -2465,46 +2451,44 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                           setSelection({ kind: 'beat', id: sp.beat.id });
                           setInspectorTab('edit');
                         }}
-                        className={`group absolute top-2 h-12 rounded-lg overflow-hidden border cursor-pointer transition-colors ${
+                        className={`group absolute top-2 h-12 rounded-[8px] overflow-hidden border cursor-pointer transition-colors ${
                           isSel
-                            ? 'bg-sky-500/28 border-sky-300 shadow-[0_0_0_1px_rgba(125,211,252,0.45)]'
-                            : 'bg-[#13223A] border-sky-400/40 hover:bg-sky-500/22'
+                            ? 'bg-[#2A2A2F] border-[#EDEDED]/70'
+                            : 'bg-[#202024] border-white/[0.12] hover:bg-[#252529] hover:border-white/[0.20]'
                         }`}
                         title={`Cut ${sp.index + 1} (${formatShortTime(sp.beat.start)} → ${formatShortTime(sp.beat.end)} · ${sp.dur.toFixed(1)}s)`}
                       >
-                        <div className="px-2.5 pt-1 flex items-center justify-between gap-1.5 text-[10px]">
-                          <span className="font-semibold text-sky-100 truncate">
-                            {beatSpans.length > 1 ? `Cut ${sp.index + 1}` : 'Main Video'}
+                        <div className="px-2.5 pt-1 flex items-center justify-between gap-1.5 text-[11px]">
+                          <span className="font-medium text-[#EDEDED] truncate">
+                            {beatSpans.length > 1 ? `Cut ${sp.index + 1}` : 'Main video'}
                             {sp.beat.text && width > 130 ? (
-                              <span className="font-normal text-sky-200/70 ml-1.5">{sp.beat.text}</span>
+                              <span className="font-normal text-[#85858B] ml-1.5">{sp.beat.text}</span>
                             ) : null}
                           </span>
-                          <span className="font-mono-tc text-sky-300/90 shrink-0">{sp.dur.toFixed(1)}s</span>
+                          <span className="font-mono-tc text-[#A1A1A6] shrink-0">{sp.dur.toFixed(1)}s</span>
                         </div>
-                        {renderWaveformBars(sp.outStart, sp.outEnd, 'bg-sky-300')}
+                        {renderWaveformBars(sp.outStart, sp.outEnd, 'bg-[#A1A1A6]')}
 
-                        {/* Left Trim Handle */}
                         <div
                           onPointerDown={(e) => {
                             setSelection({ kind: 'beat', id: sp.beat.id });
                             startItemDrag(e, 'trim-beat-l', sp.beat.start, sp.beat.end, sp.beat.id);
                           }}
-                          className="absolute left-0 top-0 bottom-0 w-2.5 cursor-ew-resize bg-sky-300/0 group-hover:bg-sky-300/40 flex items-center justify-center transition-colors"
-                          title="Drag to trim cut start"
+                          className="absolute left-0 top-0 bottom-0 w-2.5 cursor-ew-resize bg-transparent group-hover:bg-white/20 flex items-center justify-center transition-colors"
+                          title="Drag to trim start"
                         >
-                          <span className="w-0.5 h-5 rounded-full bg-white/80 opacity-0 group-hover:opacity-100" />
+                          <span className="w-0.5 h-5 rounded-full bg-[#EDEDED] opacity-0 group-hover:opacity-100" />
                         </div>
 
-                        {/* Right Trim Handle */}
                         <div
                           onPointerDown={(e) => {
                             setSelection({ kind: 'beat', id: sp.beat.id });
                             startItemDrag(e, 'trim-beat-r', sp.beat.start, sp.beat.end, sp.beat.id);
                           }}
-                          className="absolute right-0 top-0 bottom-0 w-2.5 cursor-ew-resize bg-sky-300/0 group-hover:bg-sky-300/40 flex items-center justify-center transition-colors"
-                          title="Drag to trim cut end"
+                          className="absolute right-0 top-0 bottom-0 w-2.5 cursor-ew-resize bg-transparent group-hover:bg-white/20 flex items-center justify-center transition-colors"
+                          title="Drag to trim end"
                         >
-                          <span className="w-0.5 h-5 rounded-full bg-white/80 opacity-0 group-hover:opacity-100" />
+                          <span className="w-0.5 h-5 rounded-full bg-[#EDEDED] opacity-0 group-hover:opacity-100" />
                         </div>
                       </div>
                     </React.Fragment>
@@ -2527,50 +2511,47 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                       setSelection({ kind: 'music' });
                       setInspectorTab('music');
                     }}
-                    className={`absolute top-1.5 h-7 rounded-md px-2.5 flex items-center justify-between text-[10px] border cursor-pointer ${
+                    className={`absolute top-1.5 h-7 rounded-[6px] px-2.5 flex items-center justify-between text-[11px] border cursor-pointer ${
                       selection?.kind === 'music'
-                        ? 'bg-rose-500/30 border-rose-300 text-white'
-                        : 'bg-rose-500/18 border-rose-400/50 text-rose-100 hover:bg-rose-500/25'
+                        ? 'bg-[#E5484D]/25 border-[#E5484D] text-[#EDEDED]'
+                        : 'bg-[#E5484D]/12 border-[#E5484D]/35 text-[#EDEDED]/90 hover:bg-[#E5484D]/18'
                     }`}
                   >
-                    <span className="truncate">♪ {musicTrack.fileName}</span>
-                    <span className="font-mono-tc text-rose-200/90 shrink-0 ml-2">{Math.round(musicTrack.volume * 100)}%</span>
+                    <span className="truncate">{musicTrack.fileName}</span>
+                    <span className="font-mono-tc text-[#A1A1A6] shrink-0 ml-2">{Math.round(musicTrack.volume * 100)}%</span>
                   </div>
                 ) : (
-                  <div className="h-full flex items-center pl-3 pointer-events-none text-[10px] text-slate-600">
-                    Add background music or beat in the Music tab
+                  <div className="h-full flex items-center pl-3 pointer-events-none text-[11px] text-[#85858B]/60">
+                    Add background music in the Music tab
                   </div>
                 )}
               </div>
 
-              {/* TRUE SMOOTH DRAGGABLE BLUE PLAYHEAD (Wide grab handle + live scrubbing timecode pill!) */}
+              {/* BANG ON CRIMSON BROADCAST PLAYHEAD (Smooth 60fps draggable scrubber!) */}
               <div
                 style={{ transform: `translate3d(${playheadPx}px, 0, 0)` }}
                 className="absolute top-0 bottom-0 left-0 z-30 pointer-events-none will-change-transform"
               >
-                {/* Big Grab Handle in Ruler */}
                 <div
                   onPointerDown={startScrub}
-                  title="Drag to scrub timeline"
+                  title="Drag to scrub"
                   className="pointer-events-auto absolute top-0 -left-2.5 w-5 h-6 flex flex-col items-center cursor-grab active:cursor-grabbing group"
                 >
-                  <div className="w-3.5 h-3.5 rounded-t-sm bg-sky-400 group-hover:bg-sky-300 shadow-[0_0_10px_rgba(56,189,248,0.85)]" />
-                  <div className="w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[6px] border-t-sky-400 group-hover:border-t-sky-300" />
+                  <div className="w-3.5 h-3.5 rounded-t-[3px] bg-[#E5484D] group-hover:bg-[#F25C61]" />
+                  <div className="w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[6px] border-t-[#E5484D] group-hover:border-t-[#F25C61]" />
                 </div>
 
-                {/* Live Floating Timecode Pill while Scrubbing */}
                 {isScrubbing && (
-                  <div className="absolute -top-6 -translate-x-1/2 px-2 py-0.5 rounded-md bg-sky-400 text-[#070A12] font-mono-tc text-[10px] font-bold shadow-lg whitespace-nowrap">
+                  <div className="absolute -top-6 -translate-x-1/2 px-2 py-0.5 rounded-[5px] bg-[#19191B] border border-white/[0.14] text-[#EDEDED] font-mono-tc text-[10px] whitespace-nowrap">
                     {fmtTC(currentTime)}
                   </div>
                 )}
 
-                {/* Wide Invisible Drag Strip along Needle + Crisp 2px Glowing Beam */}
                 <div
                   onPointerDown={startScrub}
                   className="pointer-events-auto absolute top-5 bottom-0 -left-2 w-4 cursor-ew-resize flex justify-center"
                 >
-                  <div className="w-[2px] h-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.9)]" />
+                  <div className="w-[1.5px] h-full bg-[#E5484D]" />
                 </div>
               </div>
             </div>

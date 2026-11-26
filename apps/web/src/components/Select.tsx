@@ -18,15 +18,11 @@ interface Props {
   size?: 'sm' | 'md';
 }
 
-/**
- * Custom dark-studio dropdown: matches Bang On's UI natively, smooth animation,
- * zero clipping, no checkmarks — uses clean subtle highlight for the selected item.
- */
 export function Select({
   value,
   onChange,
   options,
-  placeholder = 'Select...',
+  placeholder = 'Select',
   disabled = false,
   className = '',
   menuDirection = 'auto',
@@ -72,7 +68,7 @@ export function Select({
     setOpen((o) => !o);
   }
 
-  const pad = size === 'sm' ? 'px-2.5 py-1.5 text-xs' : 'px-3 py-2 text-xs';
+  const pad = size === 'sm' ? 'h-8 px-2.5 text-[12px]' : 'h-9 px-3 text-[13px]';
 
   return (
     <div ref={wrapRef} className={`relative inline-block ${className}`}>
@@ -80,27 +76,30 @@ export function Select({
         type="button"
         disabled={disabled}
         onClick={toggleOpen}
-        className={`w-full ${pad} rounded-lg bg-[#0B111E] hover:bg-[#121B2E] border transition flex items-center justify-between gap-2 text-left cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-          open ? 'border-sky-400/70 ring-1 ring-sky-400/20' : 'border-white/10'
+        className={`w-full ${pad} rounded-[8px] bg-[#232325] hover:bg-[#2A2A2D] border transition-colors flex items-center justify-between gap-2 text-left cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+          open ? 'border-white/[0.22]' : 'border-white/[0.08]'
         }`}
       >
-        <span className="flex items-center gap-2 min-w-0 truncate text-slate-100">
+        <span className="flex items-center gap-2 min-w-0 truncate text-[#EDEDED]">
           {selected?.dotColor && (
             <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: selected.dotColor }} />
           )}
-          <span className="truncate">{selected ? selected.label : <span className="text-slate-500">{placeholder}</span>}</span>
+          <span className="truncate">{selected ? selected.label : <span className="text-[#85858B]">{placeholder}</span>}</span>
         </span>
-        <ChevronDown className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${open ? 'rotate-180 text-sky-400' : ''}`} />
+        <ChevronDown
+          className={`w-4 h-4 text-[#85858B] shrink-0 transition-transform duration-150 ${open ? 'rotate-180 text-[#EDEDED]' : ''}`}
+          strokeWidth={1.5}
+        />
       </button>
 
       {open && (
         <div
-          className={`dropdown-pop absolute z-50 min-w-full w-max max-w-[320px] max-h-64 overflow-y-auto rounded-xl bg-[#0D1526] border border-white/12 shadow-2xl shadow-black/60 p-1.5 ${
+          className={`dropdown-pop absolute z-50 min-w-full w-max max-w-[320px] max-h-64 overflow-y-auto rounded-[10px] bg-[#19191B] border border-white/[0.10] shadow-2xl shadow-black/60 p-1 ${
             openUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
           } left-0`}
         >
           {options.length === 0 ? (
-            <div className="px-3 py-2 text-xs text-slate-500">No options</div>
+            <div className="px-3 py-2 text-[12px] text-[#85858B]">No options</div>
           ) : (
             options.map((opt) => {
               const active = opt.value === value;
@@ -112,10 +111,10 @@ export function Select({
                     onChange(opt.value);
                     setOpen(false);
                   }}
-                  className={`w-full px-3 py-2 rounded-lg text-xs text-left flex items-center gap-2 whitespace-nowrap transition cursor-pointer ${
+                  className={`w-full px-2.5 py-2 rounded-[6px] text-[13px] text-left flex items-center gap-2 whitespace-nowrap transition-colors cursor-pointer ${
                     active
-                      ? 'bg-sky-500/20 text-sky-200 font-medium'
-                      : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                      ? 'bg-[#2A2A2D] text-[#EDEDED] font-medium'
+                      : 'text-[#A1A1A6] hover:bg-white/[0.05] hover:text-[#EDEDED]'
                   }`}
                 >
                   {opt.dotColor && (

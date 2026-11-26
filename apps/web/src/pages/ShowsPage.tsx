@@ -166,51 +166,54 @@ export function ShowsPage({ user, onNavigate }: Props) {
   const editionsFor = (parentId: string) => shows.filter((s) => s.parent_show_id === parentId);
 
   return (
-    <div className="space-y-5 max-w-[1440px] mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-6 max-w-[1440px] mx-auto page-enter">
+      <div className="flex flex-wrap items-baseline justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-white">Shows</h1>
-          <p className="text-xs text-slate-400 mt-0.5">Manage your Bang On shows, editions, custom logos, and episodes</p>
+          <h1 className="text-[28px] font-medium text-[#EDEDED] tracking-[-0.02em]">Shows</h1>
+          <p className="text-[13px] text-[#A1A1A6] mt-1">Manage your Bang On shows, editions, custom logos, and episodes</p>
         </div>
         {canManage && (
           <button
             onClick={() => setShowCreate(true)}
-            className="px-4 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-[#070A12] font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
+            className="h-9 px-4 rounded-lg btn-primary text-[13px] inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> New Show
+            <Plus className="w-4 h-4" strokeWidth={1.5} /> New show
           </button>
         )}
       </div>
 
       {msg && (
-        <div className="px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-200 flex items-center justify-between gap-3">
+        <div className="px-4 py-2.5 rounded-lg bg-[#4CC38A]/10 border border-[#4CC38A]/25 text-[12px] text-[#EDEDED] flex items-center justify-between gap-3">
           <span>{msg}</span>
-          <button onClick={() => setMsg('')} className="cursor-pointer p-0.5"><X className="w-3.5 h-3.5" /></button>
+          <button onClick={() => setMsg('')} className="text-[#85858B] hover:text-[#EDEDED] cursor-pointer p-0.5"><X className="w-3.5 h-3.5" strokeWidth={1.5} /></button>
         </div>
       )}
       {err && (
-        <div className="px-4 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-200 flex items-center justify-between gap-3">
+        <div className="px-4 py-2.5 rounded-lg bg-[#E5484D]/10 border border-[#E5484D]/25 text-[12px] text-[#E5484D] flex items-center justify-between gap-3">
           <span>{err}</span>
-          <button onClick={() => setErr('')} className="cursor-pointer p-0.5"><X className="w-3.5 h-3.5" /></button>
+          <button onClick={() => setErr('')} className="text-[#E5484D]/80 hover:text-[#E5484D] cursor-pointer p-0.5"><X className="w-3.5 h-3.5" strokeWidth={1.5} /></button>
         </div>
       )}
 
-      {/* Parent Brands with Nested Editions (Correct Me If I'm Wrong -> Sports / Internet / Music) */}
+      {/* Parent Brands with Nested Editions */}
       {parentBrands.map((brand) => (
-        <div key={brand.id} className="hud-card p-5 border-t-2" style={{ borderTopColor: brand.brand_color }}>
+        <div key={brand.id} className="hud-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-[#080C15] border border-white/[0.07]">
-                <Layers className="w-5 h-5 text-sky-400" />
+              <div className="w-9 h-9 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.08)] flex items-center justify-center shrink-0">
+                <Layers className="w-4 h-4 text-[#85858B]" strokeWidth={1.5} />
               </div>
               <div>
-                <div className="text-[10px] font-medium uppercase tracking-wider text-sky-400">Parent Brand</div>
-                <h2 className="font-display text-lg font-bold text-white">{brand.title}</h2>
-                <p className="text-xs text-slate-400">{brand.description}</p>
+                <div className="flex items-center gap-2 text-[11px] text-[#85858B]">
+                  <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: brand.brand_color }} />
+                  Parent brand
+                </div>
+                <h2 className="text-[17px] font-medium text-[#EDEDED] tracking-[-0.01em]">{brand.title}</h2>
+                {brand.description && <p className="text-[12px] text-[#85858B]">{brand.description}</p>}
               </div>
             </div>
-            <span className="px-2.5 py-1 rounded-lg bg-white/[0.05] text-xs font-mono-tc text-slate-300">
-              {editionsFor(brand.id).length} Editions
+            <span className="px-2.5 py-1 rounded-md bg-[#232325] border border-[rgba(237,237,237,0.08)] text-[12px] font-mono-tc text-[#A1A1A6]">
+              {editionsFor(brand.id).length} editions
             </span>
           </div>
 
@@ -230,8 +233,8 @@ export function ShowsPage({ user, onNavigate }: Props) {
 
       {/* Standalone Shows */}
       <div>
-        <h2 className="font-display text-sm font-semibold text-slate-300 mb-3 flex items-center gap-2">
-          <Tv className="w-4 h-4 text-emerald-400" /> Standalone Shows
+        <h2 className="text-[14px] font-medium text-[#A1A1A6] mb-3 flex items-center gap-2">
+          <Tv className="w-4 h-4 text-[#85858B]" strokeWidth={1.5} /> Standalone shows
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {standaloneShows.map((s) => (
@@ -246,58 +249,58 @@ export function ShowsPage({ user, onNavigate }: Props) {
         </div>
       </div>
 
-      {/* Create New Show Modal (Clean, Customizable, Zero Arbitrary Clip Quotas!) */}
+      {/* Create New Show Modal */}
       {showCreate && canManage && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <form onSubmit={handleCreate} className="w-full max-w-lg rounded-2xl bg-[#0F172A] border border-white/12 p-6 space-y-4 dropdown-pop text-xs">
+          <form onSubmit={handleCreate} className="w-full max-w-lg rounded-xl bg-[#19191B] border border-[rgba(237,237,237,0.12)] p-6 space-y-4 dropdown-pop text-[12px]">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold text-white">Create New Show</h2>
-              <button type="button" onClick={() => setShowCreate(false)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
-                <X className="w-4 h-4" />
+              <h2 className="text-[17px] font-medium text-[#EDEDED]">Create new show</h2>
+              <button type="button" onClick={() => setShowCreate(false)} className="p-1 text-[#85858B] hover:text-[#EDEDED] cursor-pointer">
+                <X className="w-4 h-4" strokeWidth={1.5} />
               </button>
             </div>
 
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-2">
-                <label className="block text-slate-400 mb-1">Show Name</label>
+                <label className="block text-[#A1A1A6] mb-1.5">Show name</label>
                 <input
                   required
                   placeholder="e.g. AskLibz Show"
                   value={form.title}
                   onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10 focus:outline-none focus:border-sky-400/60"
+                  className="w-full h-9 px-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[13px] text-[#EDEDED] placeholder:text-[#606066] focus:outline-none focus:border-[rgba(237,237,237,0.28)]"
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Short Code</label>
+                <label className="block text-[#A1A1A6] mb-1.5">Short code</label>
                 <input
                   required
                   maxLength={12}
                   placeholder="e.g. ASK"
                   value={form.short_name}
                   onChange={(e) => setForm({ ...form, short_name: e.target.value.toUpperCase() })}
-                  className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10 font-mono-tc focus:outline-none focus:border-sky-400/60"
+                  className="w-full h-9 px-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[13px] text-[#EDEDED] font-mono-tc placeholder:text-[#606066] focus:outline-none focus:border-[rgba(237,237,237,0.28)]"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-slate-400 mb-1">Show Type</label>
+                <label className="block text-[#A1A1A6] mb-1.5">Show type</label>
                 <Select
                   value={form.show_type}
                   onChange={(val) => setForm({ ...form, show_type: val as 'show' | 'edition' | 'parent_brand' })}
                   className="w-full"
                   options={[
-                    { value: 'show', label: 'Standalone Show' },
-                    { value: 'edition', label: 'Edition of Parent Brand' },
-                    { value: 'parent_brand', label: 'Parent Brand' },
+                    { value: 'show', label: 'Standalone show' },
+                    { value: 'edition', label: 'Edition of parent brand' },
+                    { value: 'parent_brand', label: 'Parent brand' },
                   ]}
                 />
               </div>
               {form.show_type === 'edition' ? (
                 <div>
-                  <label className="block text-slate-400 mb-1">Parent Brand</label>
+                  <label className="block text-[#A1A1A6] mb-1.5">Parent brand</label>
                   <Select
                     value={form.parent_show_id}
                     onChange={(val) => setForm({ ...form, parent_show_id: val })}
@@ -308,16 +311,16 @@ export function ShowsPage({ user, onNavigate }: Props) {
                 </div>
               ) : (
                 <div>
-                  <label className="block text-slate-400 mb-1">Default Clip Framing</label>
+                  <label className="block text-[#A1A1A6] mb-1.5">Default clip framing</label>
                   <Select
                     value={form.defaultFraming}
                     onChange={(val) => setForm({ ...form, defaultFraming: val })}
                     className="w-full"
                     options={[
-                      { value: 'auto', label: 'Auto Face Track (Recommended)' },
-                      { value: 'active_speaker', label: 'Single Speaker 9:16' },
-                      { value: 'split_2up', label: '2-Presenter Split' },
-                      { value: 'panel_safe', label: 'Group Panel Safe' },
+                      { value: 'auto', label: 'Auto face track (recommended)' },
+                      { value: 'active_speaker', label: 'Single speaker 9:16' },
+                      { value: 'split_2up', label: '2-presenter split' },
+                      { value: 'panel_safe', label: 'Group panel safe' },
                     ]}
                   />
                 </div>
@@ -325,25 +328,25 @@ export function ShowsPage({ user, onNavigate }: Props) {
             </div>
 
             <div>
-              <label className="block text-slate-400 mb-1">Format / Description</label>
+              <label className="block text-[#A1A1A6] mb-1.5">Format / description</label>
               <input
                 placeholder="e.g. Solo exploration & unfiltered commentary"
                 value={form.format}
                 onChange={(e) => setForm({ ...form, format: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10 focus:outline-none focus:border-sky-400/60"
+                className="w-full h-9 px-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[13px] text-[#EDEDED] placeholder:text-[#606066] focus:outline-none focus:border-[rgba(237,237,237,0.28)]"
               />
             </div>
 
             {/* Logo Upload on Creation */}
             <div>
-              <label className="block text-slate-400 mb-1.5">Show Logo <span className="text-slate-600">(optional)</span></label>
+              <label className="block text-[#A1A1A6] mb-1.5">Show logo <span className="text-[#606066]">(optional)</span></label>
               <div className="flex items-center gap-3">
                 {createLogoPreview && (
-                  <img src={createLogoPreview} alt="Logo preview" className="h-11 w-16 object-contain rounded-lg bg-[#080C15] p-1 border border-white/10" />
+                  <img src={createLogoPreview} alt="Logo preview" className="h-11 w-16 object-contain rounded-lg bg-[#0F0F10] p-1 border border-[rgba(237,237,237,0.08)]" />
                 )}
-                <label className="px-3.5 py-2 rounded-lg bg-white/[0.06] hover:bg-white/10 border border-white/10 text-slate-200 inline-flex items-center gap-1.5 cursor-pointer">
-                  <Upload className="w-3.5 h-3.5 text-sky-400" />
-                  {createLogoFile ? createLogoFile.name : 'Upload PNG / JPG Logo'}
+                <label className="h-9 px-3.5 rounded-lg btn-secondary inline-flex items-center gap-1.5 cursor-pointer text-[12px]">
+                  <Upload className="w-3.5 h-3.5 text-[#85858B]" strokeWidth={1.5} />
+                  {createLogoFile ? createLogoFile.name : 'Upload PNG / JPG logo'}
                   <input
                     type="file"
                     accept="image/*"
@@ -360,8 +363,8 @@ export function ShowsPage({ user, onNavigate }: Props) {
 
             {/* Brand Color Swatches */}
             <div>
-              <label className="block text-slate-400 mb-1.5 flex items-center gap-1.5">
-                <Palette className="w-3.5 h-3.5" /> Brand Accent Color
+              <label className="block text-[#A1A1A6] mb-1.5 flex items-center gap-1.5">
+                <Palette className="w-3.5 h-3.5 text-[#85858B]" strokeWidth={1.5} /> Brand color
               </label>
               <div className="flex items-center gap-2">
                 {COLOR_SWATCHES.map((c) => (
@@ -369,8 +372,8 @@ export function ShowsPage({ user, onNavigate }: Props) {
                     key={c}
                     type="button"
                     onClick={() => setForm({ ...form, brand_color: c })}
-                    className={`w-6 h-6 rounded-full border-2 cursor-pointer transition ${
-                      form.brand_color === c ? 'border-white scale-110' : 'border-transparent'
+                    className={`w-6 h-6 rounded-full border-2 cursor-pointer transition-transform ${
+                      form.brand_color === c ? 'border-[#EDEDED] scale-110' : 'border-transparent'
                     }`}
                     style={{ backgroundColor: c }}
                   />
@@ -386,50 +389,52 @@ export function ShowsPage({ user, onNavigate }: Props) {
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 rounded-lg bg-white/[0.06] text-slate-300 cursor-pointer">
+              <button type="button" onClick={() => setShowCreate(false)} className="h-9 px-4 rounded-lg btn-secondary text-[13px] cursor-pointer">
                 Cancel
               </button>
-              <button type="submit" className="px-4 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 text-[#070A12] font-semibold cursor-pointer">
-                Create Show
+              <button type="submit" className="h-9 px-4 rounded-lg btn-primary text-[13px] cursor-pointer">
+                Create show
               </button>
             </div>
           </form>
         </div>
       )}
 
-      {/* Customize Show Modal (Name, Code, Logo Upload, Description, Brand Color, Framing, Delete) */}
+      {/* Customize Show Modal */}
       {editingShow && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <form
             onSubmit={handleSaveCustomizations}
-            className="w-full max-w-lg rounded-2xl bg-[#0F172A] border border-white/12 p-6 space-y-4 dropdown-pop text-xs"
-            style={{ borderTopColor: editingShow.brand_color, borderTopWidth: '3px' }}
+            className="w-full max-w-lg rounded-xl bg-[#19191B] border border-[rgba(237,237,237,0.12)] p-6 space-y-4 dropdown-pop text-[12px]"
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-lg font-bold text-white">Customize Show</h3>
-              <button type="button" onClick={() => setEditingShow(null)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
-                <X className="w-4 h-4" />
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: editingShow.brand_color }} />
+                <h3 className="text-[17px] font-medium text-[#EDEDED]">Customize show</h3>
+              </div>
+              <button type="button" onClick={() => setEditingShow(null)} className="p-1 text-[#85858B] hover:text-[#EDEDED] cursor-pointer">
+                <X className="w-4 h-4" strokeWidth={1.5} />
               </button>
             </div>
 
             {/* Logo Uploader */}
-            <div className="p-3.5 rounded-xl bg-[#0B111E] border border-white/[0.07] flex items-center justify-between gap-3">
+            <div className="p-3.5 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.08)] flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="h-12 w-20 rounded-lg bg-[#080C15] border border-white/10 flex items-center justify-center p-1.5 overflow-hidden">
+                <div className="h-12 w-20 rounded-lg bg-[#0F0F10] border border-[rgba(237,237,237,0.08)] flex items-center justify-center p-1.5 overflow-hidden">
                   {editingShow.logo_path ? (
                     <img src={editingShow.logo_path} alt={editingShow.title} className="max-h-full max-w-full object-contain" />
                   ) : (
-                    <span className="text-[10px] text-slate-500">No Logo</span>
+                    <span className="text-[10px] text-[#606066]">No logo</span>
                   )}
                 </div>
                 <div>
-                  <div className="font-medium text-white">Show Logo</div>
-                  <div className="text-[11px] text-slate-400">PNG, JPG, WebP or SVG</div>
+                  <div className="font-medium text-[#EDEDED]">Show logo</div>
+                  <div className="text-[11px] text-[#85858B]">PNG, JPG, WebP or SVG</div>
                 </div>
               </div>
               <div className="flex items-center gap-1.5">
-                <label className="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 font-medium cursor-pointer inline-flex items-center gap-1.5">
-                  <Upload className="w-3.5 h-3.5" /> {uploadingLogo ? 'Uploading...' : 'Upload'}
+                <label className="h-8 px-3 rounded-lg btn-secondary cursor-pointer inline-flex items-center gap-1.5 text-[12px]">
+                  <Upload className="w-3.5 h-3.5 text-[#85858B]" strokeWidth={1.5} /> {uploadingLogo ? 'Uploading...' : 'Upload'}
                   <input
                     type="file"
                     accept="image/*"
@@ -446,10 +451,10 @@ export function ShowsPage({ user, onNavigate }: Props) {
                   <button
                     type="button"
                     onClick={() => setEditingShow({ ...editingShow, logo_path: null })}
-                    className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 cursor-pointer"
+                    className="h-8 w-8 rounded-lg btn-secondary inline-flex items-center justify-center text-[#85858B] hover:text-[#E5484D] cursor-pointer"
                     title="Remove logo"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                   </button>
                 )}
               </div>
@@ -457,39 +462,39 @@ export function ShowsPage({ user, onNavigate }: Props) {
 
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-2">
-                <label className="block text-slate-400 mb-1">Show Name</label>
+                <label className="block text-[#A1A1A6] mb-1.5">Show name</label>
                 <input
                   required
                   value={editingShow.title}
                   onChange={(e) => setEditingShow({ ...editingShow, title: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10 focus:outline-none focus:border-sky-400/60"
+                  className="w-full h-9 px-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[13px] text-[#EDEDED] focus:outline-none focus:border-[rgba(237,237,237,0.28)]"
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Short Code</label>
+                <label className="block text-[#A1A1A6] mb-1.5">Short code</label>
                 <input
                   required
                   maxLength={12}
                   value={editingShow.short_name}
                   onChange={(e) => setEditingShow({ ...editingShow, short_name: e.target.value.toUpperCase() })}
-                  className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10 font-mono-tc focus:outline-none focus:border-sky-400/60"
+                  className="w-full h-9 px-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[13px] text-[#EDEDED] font-mono-tc focus:outline-none focus:border-[rgba(237,237,237,0.28)]"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-slate-400 mb-1">Format / Description</label>
+              <label className="block text-[#A1A1A6] mb-1.5">Format / description</label>
               <textarea
                 rows={2}
                 value={editingShow.format || editingShow.description || ''}
                 onChange={(e) => setEditingShow({ ...editingShow, format: e.target.value, description: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-[#0B111E] border border-white/10 focus:outline-none focus:border-sky-400/60"
+                className="w-full px-3 py-2 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[13px] text-[#EDEDED] focus:outline-none focus:border-[rgba(237,237,237,0.28)]"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-slate-400 mb-1.5">Brand Color</label>
+                <label className="block text-[#A1A1A6] mb-1.5">Brand color</label>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {COLOR_SWATCHES.map((c) => (
                     <button
@@ -497,7 +502,7 @@ export function ShowsPage({ user, onNavigate }: Props) {
                       type="button"
                       onClick={() => setEditingShow({ ...editingShow, brand_color: c })}
                       className={`w-5 h-5 rounded-full border-2 cursor-pointer ${
-                        editingShow.brand_color === c ? 'border-white scale-110' : 'border-transparent'
+                        editingShow.brand_color === c ? 'border-[#EDEDED] scale-110' : 'border-transparent'
                       }`}
                       style={{ backgroundColor: c }}
                     />
@@ -511,7 +516,7 @@ export function ShowsPage({ user, onNavigate }: Props) {
                 </div>
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Default Clip Framing</label>
+                <label className="block text-[#A1A1A6] mb-1.5">Default clip framing</label>
                 <Select
                   value={editingShow.clipping_strategy.defaultFraming || 'auto'}
                   onChange={(val) =>
@@ -522,29 +527,29 @@ export function ShowsPage({ user, onNavigate }: Props) {
                   }
                   className="w-full"
                   options={[
-                    { value: 'auto', label: 'Auto Face Track' },
-                    { value: 'active_speaker', label: 'Single Speaker 9:16' },
-                    { value: 'split_2up', label: '2-Presenter Split' },
-                    { value: 'panel_safe', label: 'Group Panel Safe' },
+                    { value: 'auto', label: 'Auto face track' },
+                    { value: 'active_speaker', label: 'Single speaker 9:16' },
+                    { value: 'split_2up', label: '2-presenter split' },
+                    { value: 'panel_safe', label: 'Group panel safe' },
                   ]}
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-white/[0.07]">
+            <div className="flex items-center justify-between pt-3 border-t border-[rgba(237,237,237,0.08)]">
               <button
                 type="button"
                 onClick={handleDeleteShow}
-                className="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs flex items-center gap-1.5 cursor-pointer"
+                className="h-8 px-3 rounded-lg btn-secondary text-[#E5484D] hover:bg-[#E5484D]/12 text-[12px] inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5" /> Delete Show
+                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} /> Delete show
               </button>
               <div className="flex gap-2">
-                <button type="button" onClick={() => setEditingShow(null)} className="px-3.5 py-2 rounded-lg bg-white/[0.06] text-slate-300 cursor-pointer">
+                <button type="button" onClick={() => setEditingShow(null)} className="h-9 px-3.5 rounded-lg btn-secondary text-[13px] cursor-pointer">
                   Cancel
                 </button>
-                <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-[#070A12] font-semibold flex items-center gap-1.5 cursor-pointer">
-                  <Save className="w-3.5 h-3.5" /> Save Changes
+                <button type="submit" className="h-9 px-4 rounded-lg btn-primary text-[13px] inline-flex items-center gap-1.5 cursor-pointer">
+                  <Save className="w-3.5 h-3.5" strokeWidth={1.5} /> Save changes
                 </button>
               </div>
             </div>
@@ -567,50 +572,45 @@ function ShowCard({
   onOpenEpisodes: () => void;
 }) {
   return (
-    <div
-      className="rounded-xl bg-[#0B111E] border border-white/[0.07] hover:border-white/15 p-4 flex flex-col justify-between gap-4 transition"
-      style={{ borderTopColor: show.brand_color, borderTopWidth: '3px' }}
-    >
+    <div className="rounded-xl bg-[#141415] border border-[rgba(237,237,237,0.08)] hover:border-[rgba(237,237,237,0.14)] p-4 flex flex-col justify-between gap-4 transition-colors">
       <div>
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-3 min-w-0">
             {show.logo_path && (
-              <div className="h-10 w-14 rounded-lg bg-[#080C15] border border-white/[0.06] p-1.5 flex items-center justify-center shrink-0">
+              <div className="h-10 w-14 rounded-lg bg-[#0F0F10] border border-[rgba(237,237,237,0.06)] p-1.5 flex items-center justify-center shrink-0">
                 <img src={show.logo_path} alt={show.title} className="max-h-full max-w-full object-contain" />
               </div>
             )}
             <div className="min-w-0">
-              <span
-                className="text-[10px] font-mono-tc font-bold px-1.5 py-0.5 rounded"
-                style={{ backgroundColor: `${show.brand_color}22`, color: show.brand_color }}
-              >
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono-tc font-medium text-[#A1A1A6]">
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: show.brand_color }} />
                 {show.short_name}
               </span>
-              <h3 className="font-display font-bold text-sm text-white mt-1 truncate">{show.title}</h3>
+              <h3 className="font-medium text-[15px] text-[#EDEDED] mt-0.5 truncate">{show.title}</h3>
             </div>
           </div>
-          <span className="font-mono-tc text-sm font-bold shrink-0" style={{ color: show.brand_color }}>
+          <span className="font-mono-tc text-[13px] font-medium text-[#EDEDED] shrink-0">
             {show.completionPct}%
           </span>
         </div>
 
         {(show.format || show.description) && (
-          <p className="text-xs text-slate-400 mt-2.5 line-clamp-2">{show.format || show.description}</p>
+          <p className="text-[12px] text-[#85858B] mt-2.5 line-clamp-2">{show.format || show.description}</p>
         )}
 
         {/* Season Progress Bars */}
-        <div className="mt-3.5 space-y-1.5">
+        <div className="mt-3.5 space-y-2">
           {show.seasons.map((sea) => (
             <div key={sea.id} className="text-[11px]">
-              <div className="flex justify-between text-slate-400 mb-1">
+              <div className="flex justify-between text-[#85858B] mb-1">
                 <span>{sea.title}</span>
-                <span className="font-mono-tc">
+                <span className="font-mono-tc text-[#A1A1A6]">
                   {sea.episodeCount} {sea.episodeCount === 1 ? 'episode' : 'episodes'} · {sea.completionPct}%
                 </span>
               </div>
-              <div className="h-1.5 rounded-full bg-slate-800/90 overflow-hidden">
+              <div className="h-1 rounded-full bg-[#232325] overflow-hidden">
                 <div
-                  className="h-full rounded-full transition-all duration-500"
+                  className="h-full rounded-full transition-[width] duration-300"
                   style={{ width: `${sea.completionPct}%`, backgroundColor: show.brand_color }}
                 />
               </div>
@@ -622,16 +622,16 @@ function ShowCard({
       <div className="flex items-center gap-2 pt-1">
         <button
           onClick={onOpenEpisodes}
-          className="flex-1 py-2 rounded-lg bg-white/[0.06] hover:bg-sky-500/20 hover:text-sky-200 text-xs text-white font-medium cursor-pointer transition"
+          className="flex-1 h-8 rounded-lg btn-secondary text-[12px] cursor-pointer"
         >
-          View Episodes
+          View episodes
         </button>
         {canManage && (
           <button
             onClick={onCustomize}
-            className="px-3 py-2 rounded-lg bg-[#080C15] hover:bg-white/[0.06] border border-white/10 text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer transition"
+            className="h-8 px-3 rounded-lg bg-[#19191B] hover:bg-[#232325] border border-[rgba(237,237,237,0.08)] text-[12px] text-[#A1A1A6] hover:text-[#EDEDED] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
           >
-            <SlidersHorizontal className="w-3.5 h-3.5" /> Customize
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#85858B]" strokeWidth={1.5} /> Customize
           </button>
         )}
       </div>

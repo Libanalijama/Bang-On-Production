@@ -74,7 +74,7 @@ export function AnalyticsPage({ user }: { user: AuthUser }) {
     load();
   }
 
-  if (!data) return <div className="p-6 text-xs text-slate-400">Loading analytics...</div>;
+  if (!data) return <div className="p-6 text-[13px] text-[#85858B]">Loading analytics...</div>;
 
   const summary = data.summary as Record<string, number | null>;
   const posts = (data.posts as Array<Record<string, unknown>>) || [];
@@ -84,24 +84,24 @@ export function AnalyticsPage({ user }: { user: AuthUser }) {
   const fmtVal = (v: number | null, suffix = '') => (v == null ? '—' : `${v.toLocaleString()}${suffix}`);
 
   return (
-    <div className="space-y-5 max-w-[1400px] mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-6 max-w-[1400px] mx-auto page-enter">
+      <div className="flex flex-wrap items-baseline justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-white">Analytics</h1>
-          <p className="text-xs text-slate-400 mt-0.5">Real performance metrics across published releases</p>
+          <h1 className="text-[28px] font-medium text-[#EDEDED] tracking-[-0.02em]">Analytics</h1>
+          <p className="text-[13px] text-[#A1A1A6] mt-1">Real performance metrics across published releases</p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1 bg-[#101726] p-1 rounded-xl border border-white/[0.08]">
+          <div className="flex items-center gap-0.5 bg-[#19191B] p-1 rounded-lg border border-[rgba(237,237,237,0.08)]">
             {(['latest', '24h', '7d', '30d', '90d'] as const).map((w) => (
               <button
                 key={w}
                 onClick={() => setWin(w)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-mono-tc uppercase cursor-pointer ${
-                  win === w ? 'bg-sky-400 text-[#070A12] font-bold' : 'text-slate-400 hover:text-white'
+                className={`h-7 px-2.5 rounded-md text-[12px] font-mono-tc cursor-pointer transition-colors ${
+                  win === w ? 'nav-active text-[#EDEDED]' : 'text-[#85858B] hover:text-[#EDEDED]'
                 }`}
               >
-                {w}
+                {w === 'latest' ? 'Latest' : w}
               </button>
             ))}
           </div>
@@ -110,17 +110,17 @@ export function AnalyticsPage({ user }: { user: AuthUser }) {
               <button
                 disabled={syncing}
                 onClick={syncFromApis}
-                className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs text-slate-200 flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-3.5 rounded-lg btn-secondary text-[13px] inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <RefreshCw className={`w-3.5 h-3.5 text-sky-400 ${syncing ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3.5 h-3.5 text-[#85858B] ${syncing ? 'animate-spin' : ''}`} strokeWidth={1.5} />
                 Sync APIs
               </button>
               {posts.length > 0 && (
                 <button
                   onClick={() => setSnapOpen(true)}
-                  className="px-3.5 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#070A12] font-semibold text-xs flex items-center gap-1 cursor-pointer"
+                  className="h-9 px-4 rounded-lg btn-primary text-[13px] inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Add Snapshot
+                  <Plus className="w-3.5 h-3.5" strokeWidth={1.5} /> Add snapshot
                 </button>
               )}
             </>
@@ -128,49 +128,51 @@ export function AnalyticsPage({ user }: { user: AuthUser }) {
         </div>
       </div>
 
-      {msg && <div className="px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-300">{msg}</div>}
-      {err && <div className="px-4 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-xs text-amber-200">{err}</div>}
+      {msg && <div className="px-4 py-2.5 rounded-lg bg-[#4CC38A]/10 border border-[#4CC38A]/25 text-[12px] text-[#EDEDED]">{msg}</div>}
+      {err && <div className="px-4 py-2.5 rounded-lg bg-[#E5A93B]/10 border border-[#E5A93B]/25 text-[12px] text-[#EDEDED]">{err}</div>}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="hud-card p-5">
-          <div className="text-xs text-slate-400">Total Views</div>
-          <div className="font-display text-2xl font-bold text-white mt-1">{fmtVal(summary.totalViews)}</div>
+          <div className="text-[13px] text-[#A1A1A6]">Total views</div>
+          <div className="text-[28px] font-medium font-mono-tc text-[#EDEDED] tracking-[-0.02em] mt-2">{fmtVal(summary.totalViews)}</div>
         </div>
         <div className="hud-card p-5">
-          <div className="text-xs text-slate-400">Average CTR</div>
-          <div className="font-display text-2xl font-bold text-white mt-1">{fmtVal(summary.avgCtrPct, '%')}</div>
+          <div className="text-[13px] text-[#A1A1A6]">Average CTR</div>
+          <div className="text-[28px] font-medium font-mono-tc text-[#EDEDED] tracking-[-0.02em] mt-2">{fmtVal(summary.avgCtrPct, '%')}</div>
         </div>
         <div className="hud-card p-5">
-          <div className="text-xs text-slate-400">Avg Retention</div>
-          <div className="font-display text-2xl font-bold text-white mt-1">{fmtVal(summary.avgRetentionPct, '%')}</div>
+          <div className="text-[13px] text-[#A1A1A6]">Average retention</div>
+          <div className="text-[28px] font-medium font-mono-tc text-[#EDEDED] tracking-[-0.02em] mt-2">{fmtVal(summary.avgRetentionPct, '%')}</div>
         </div>
         <div className="hud-card p-5">
-          <div className="text-xs text-slate-400">Publishing Streak</div>
-          <div className="font-display text-2xl font-bold text-white mt-1 flex items-center gap-2">
-            <Flame className="w-5 h-5 text-amber-400" /> {streaks.currentWeeklyStreak} wk
+          <div className="text-[13px] text-[#A1A1A6]">Publishing streak</div>
+          <div className="text-[28px] font-medium font-mono-tc text-[#EDEDED] tracking-[-0.02em] mt-2 flex items-center gap-2">
+            <Flame className="w-5 h-5 text-[#85858B]" strokeWidth={1.5} /> {streaks.currentWeeklyStreak} wk
           </div>
         </div>
       </div>
 
       {records.topViewedPost && (
         <div className="hud-card p-4 flex items-center gap-3">
-          <Trophy className="w-5 h-5 text-amber-400" />
-          <div className="text-xs text-slate-300">
-            Top Release: <strong className="text-white">{records.topViewedPost.deliverable_title}</strong> ({records.topViewedPost.views.toLocaleString()} views)
+          <Trophy className="w-4 h-4 text-[#85858B]" strokeWidth={1.5} />
+          <div className="text-[13px] text-[#A1A1A6]">
+            Top release: <span className="font-medium text-[#EDEDED]">{records.topViewedPost.deliverable_title}</span>{' '}
+            <span className="font-mono-tc text-[#85858B]">({records.topViewedPost.views.toLocaleString()} views)</span>
           </div>
         </div>
       )}
 
       <div className="hud-card overflow-x-auto">
         {posts.length === 0 ? (
-          <div className="p-12 text-center text-xs text-slate-400">
-            <BarChart3 className="w-8 h-8 mx-auto mb-2 text-slate-600" />
-            No published content yet. Once an episode or clip is published, connect YouTube in <strong>Publishing → Connect Channels</strong> or log a snapshot to track performance.
+          <div className="p-12 text-center text-[13px] text-[#85858B]">
+            <BarChart3 className="w-7 h-7 mx-auto mb-2 text-[#606066]" strokeWidth={1.5} />
+            No published content yet. Once an episode or clip is published, connect YouTube in{' '}
+            <span className="text-[#EDEDED] font-medium">Publishing → Connect channels</span> or log a snapshot to track performance.
           </div>
         ) : (
-          <table className="w-full text-xs">
+          <table className="w-full text-[13px]">
             <thead>
-              <tr className="border-b border-white/[0.07] text-slate-400">
+              <tr className="border-b border-[rgba(237,237,237,0.08)] text-[#85858B] text-[12px]">
                 <th className="p-3.5 text-left font-medium">Release</th>
                 <th className="p-3.5 text-left font-medium">Platform</th>
                 <th className="p-3.5 text-right font-medium">Views</th>
@@ -183,16 +185,16 @@ export function AnalyticsPage({ user }: { user: AuthUser }) {
               {posts.map((p) => {
                 const snap = p.snapshot as Record<string, number | null> | null;
                 return (
-                  <tr key={p.id as string} className="border-b border-white/[0.05]">
+                  <tr key={p.id as string} className="border-b border-[rgba(237,237,237,0.06)] hover:bg-white/[0.015]">
                     <td className="p-3.5">
-                      <div className="font-medium text-white">{p.deliverable_title as string}</div>
-                      <div className="text-[11px] text-slate-400">{p.episode_code as string} · {p.show_title as string}</div>
+                      <div className="font-medium text-[#EDEDED]">{p.deliverable_title as string}</div>
+                      <div className="text-[11px] text-[#85858B]">{p.episode_code as string} · {p.show_title as string}</div>
                     </td>
-                    <td className="p-3.5 text-slate-300">{prettyStatus(p.platform as string)}</td>
-                    <td className="p-3.5 text-right font-mono-tc text-white">{snap?.views != null ? snap.views.toLocaleString() : '—'}</td>
-                    <td className="p-3.5 text-right font-mono-tc text-emerald-300">{snap?.ctr_pct != null ? `${snap.ctr_pct}%` : '—'}</td>
-                    <td className="p-3.5 text-right font-mono-tc text-sky-300">{snap?.retention_pct != null ? `${snap.retention_pct}%` : '—'}</td>
-                    <td className="p-3.5 text-right font-mono-tc text-amber-300">{p.outlierScore != null ? `${p.outlierScore}x` : '—'}</td>
+                    <td className="p-3.5 text-[#A1A1A6]">{prettyStatus(p.platform as string)}</td>
+                    <td className="p-3.5 text-right font-mono-tc text-[#EDEDED]">{snap?.views != null ? snap.views.toLocaleString() : '—'}</td>
+                    <td className="p-3.5 text-right font-mono-tc text-[#A1A1A6]">{snap?.ctr_pct != null ? `${snap.ctr_pct}%` : '—'}</td>
+                    <td className="p-3.5 text-right font-mono-tc text-[#A1A1A6]">{snap?.retention_pct != null ? `${snap.retention_pct}%` : '—'}</td>
+                    <td className="p-3.5 text-right font-mono-tc text-[#EDEDED]">{p.outlierScore != null ? `${p.outlierScore}x` : '—'}</td>
                   </tr>
                 );
               })}
@@ -203,10 +205,10 @@ export function AnalyticsPage({ user }: { user: AuthUser }) {
 
       {snapOpen && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <form onSubmit={submitSnapshot} className="w-full max-w-md rounded-2xl bg-[#0F172A] border border-white/12 p-6 space-y-3 text-xs dropdown-pop">
+          <form onSubmit={submitSnapshot} className="w-full max-w-md rounded-xl bg-[#19191B] border border-[rgba(237,237,237,0.12)] p-6 space-y-3 text-[12px] dropdown-pop">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-base font-bold text-white">Log Analytics Snapshot</h2>
-              <button type="button" onClick={() => setSnapOpen(false)} className="p-1 text-slate-400 hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
+              <h2 className="text-[16px] font-medium text-[#EDEDED]">Log analytics snapshot</h2>
+              <button type="button" onClick={() => setSnapOpen(false)} className="p-1 text-[#85858B] hover:text-[#EDEDED] cursor-pointer"><X className="w-4 h-4" strokeWidth={1.5} /></button>
             </div>
             <Select
               value={form.published_post_id}
@@ -221,15 +223,15 @@ export function AnalyticsPage({ user }: { user: AuthUser }) {
                 className="w-full"
                 options={['24h', '7d', '30d', '90d', 'latest'].map((w) => ({ value: w, label: w }))}
               />
-              <input type="number" placeholder="Views" value={form.views} onChange={(e) => setForm({ ...form, views: e.target.value })} className="px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10" />
-              <input type="number" step="0.1" placeholder="CTR %" value={form.ctr_pct} onChange={(e) => setForm({ ...form, ctr_pct: e.target.value })} className="px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10" />
-              <input type="number" step="0.1" placeholder="Retention %" value={form.retention_pct} onChange={(e) => setForm({ ...form, retention_pct: e.target.value })} className="px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10" />
-              <input type="number" placeholder="Watch Mins" value={form.watch_time_minutes} onChange={(e) => setForm({ ...form, watch_time_minutes: e.target.value })} className="px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10" />
-              <input type="number" placeholder="Likes" value={form.likes} onChange={(e) => setForm({ ...form, likes: e.target.value })} className="px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10" />
+              <input type="number" placeholder="Views" value={form.views} onChange={(e) => setForm({ ...form, views: e.target.value })} className="h-9 px-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[#EDEDED] placeholder:text-[#606066]" />
+              <input type="number" step="0.1" placeholder="CTR %" value={form.ctr_pct} onChange={(e) => setForm({ ...form, ctr_pct: e.target.value })} className="h-9 px-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[#EDEDED] placeholder:text-[#606066]" />
+              <input type="number" step="0.1" placeholder="Retention %" value={form.retention_pct} onChange={(e) => setForm({ ...form, retention_pct: e.target.value })} className="h-9 px-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[#EDEDED] placeholder:text-[#606066]" />
+              <input type="number" placeholder="Watch mins" value={form.watch_time_minutes} onChange={(e) => setForm({ ...form, watch_time_minutes: e.target.value })} className="h-9 px-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[#EDEDED] placeholder:text-[#606066]" />
+              <input type="number" placeholder="Likes" value={form.likes} onChange={(e) => setForm({ ...form, likes: e.target.value })} className="h-9 px-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[#EDEDED] placeholder:text-[#606066]" />
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setSnapOpen(false)} className="px-3.5 py-2 rounded-lg bg-white/[0.06] cursor-pointer">Cancel</button>
-              <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-400 text-[#070A12] font-semibold cursor-pointer">Save</button>
+              <button type="button" onClick={() => setSnapOpen(false)} className="h-9 px-4 rounded-lg btn-secondary text-[13px] cursor-pointer">Cancel</button>
+              <button type="submit" className="h-9 px-4 rounded-lg btn-primary text-[13px] cursor-pointer">Save</button>
             </div>
           </form>
         </div>

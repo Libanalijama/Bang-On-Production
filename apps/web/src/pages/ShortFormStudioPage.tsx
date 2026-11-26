@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, CheckCircle2, Cpu, Grid, List, Play, RefreshCw, RotateCw, Scissors, Sliders, Sparkles, Trash2, X } from 'lucide-react';
+import { Check, CheckCircle2, Grid, List, Play, RefreshCw, RotateCw, Scissors, Sliders, Trash2, X } from 'lucide-react';
 import { ClipTimelineEditor } from '../components/ClipTimelineEditor';
 import { Select } from '../components/Select';
 import { api, prettyStatus, statusColor } from '../lib/api';
@@ -153,104 +153,114 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
     }
   }
 
-  function scoreShieldStyle(score: number) {
-    if (score >= 82) return 'from-amber-400 to-yellow-500 text-[#070A12]';
-    if (score >= 68) return 'from-sky-400 to-violet-500 text-[#070A12]';
-    return 'from-slate-600 to-slate-700 text-white';
-  }
-
   const runningJobs = jobs.filter((j) => ['queued', 'claimed', 'running'].includes(j.status as string));
 
   return (
-    <div className="space-y-5 max-w-[1440px] mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-6 max-w-[1440px] mx-auto page-enter">
+      <div className="flex flex-wrap items-baseline justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-white">Clip Factory</h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            AI speech transcription, hook-first viral clipping, face-tracked 9:16 reframing & full timeline editing
+          <h1 className="text-[28px] font-medium text-[#EDEDED] tracking-[-0.02em]">Clip factory</h1>
+          <p className="text-[13px] text-[#A1A1A6] mt-1">
+            Speech transcription, vertical reframing, and clip timeline editing
           </p>
         </div>
         <div className="flex items-center gap-2">
           {canEdit && (
             <button
+              type="button"
               onClick={() => setGenOpen(true)}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-violet-500 to-sky-400 text-[#070A12] font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-4 btn-primary text-[13px] inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Sparkles className="w-4 h-4" /> Find Viral Clips
+              <Scissors className="w-4 h-4" strokeWidth={1.5} /> Find clips
             </button>
           )}
-          <button onClick={load} className="p-2 rounded-xl bg-[#101726] border border-white/[0.08] text-slate-300 cursor-pointer" title="Refresh">
-            <RefreshCw className="w-4 h-4" />
+          <button
+            type="button"
+            onClick={load}
+            className="h-9 w-9 btn-secondary inline-flex items-center justify-center cursor-pointer"
+            title="Refresh"
+          >
+            <RefreshCw className="w-4 h-4 text-[#A1A1A6]" strokeWidth={1.5} />
           </button>
         </div>
       </div>
 
       {msg && (
-        <div className="px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-200 flex items-center justify-between gap-3">
+        <div className="px-4 py-2.5 rounded-[10px] bg-[#4CC38A]/10 border border-[#4CC38A]/25 text-[13px] text-[#4CC38A] flex items-center justify-between gap-3">
           <span>{msg}</span>
-          <button onClick={() => setMsg('')} className="cursor-pointer"><X className="w-3.5 h-3.5" /></button>
+          <button onClick={() => setMsg('')} className="cursor-pointer"><X className="w-4 h-4" strokeWidth={1.5} /></button>
         </div>
       )}
       {err && (
-        <div className="px-4 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-200 flex items-center justify-between gap-3">
+        <div className="px-4 py-2.5 rounded-[10px] bg-[#E5484D]/10 border border-[#E5484D]/25 text-[13px] text-[#E5484D] flex items-center justify-between gap-3">
           <span>{err}</span>
-          <button onClick={() => setErr('')} className="cursor-pointer"><X className="w-3.5 h-3.5" /></button>
+          <button onClick={() => setErr('')} className="cursor-pointer"><X className="w-4 h-4" strokeWidth={1.5} /></button>
         </div>
       )}
 
-      {/* Clean Pipeline Stage Bar */}
-      <div className="hud-card p-4 space-y-3">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-medium text-white flex items-center gap-2">
-            <Cpu className="w-4 h-4 text-violet-400" /> AI Pipeline Status
+      {/* Quiet Pipeline Stage Strip */}
+      <div className="studio-card p-5 space-y-3">
+        <div className="flex items-center justify-between text-[13px]">
+          <span className="font-medium text-[#EDEDED] inline-flex items-center gap-2">
+            {runningJobs.length > 0 && <span className="w-1.5 h-1.5 rounded-full bg-[#E5484D]" />}
+            Pipeline status
           </span>
-          <span className="text-slate-400">{runningJobs.length > 0 ? `${runningJobs.length} running` : 'Idle'}</span>
+          <span className="font-mono-tc text-[12px] text-[#85858B]">
+            {runningJobs.length > 0 ? `${runningJobs.length} running` : 'Idle'}
+          </span>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {FACTORY_STAGES.map((st, idx) => {
             const activeHere = runningJobs.some((j) => st.jobs.includes(j.job_type as string) && j.status === 'running');
             const doneCount = jobs.filter((j) => st.jobs.includes(j.job_type as string) && j.status === 'completed').length;
             return (
               <div
                 key={st.key}
-                className={`p-2.5 rounded-xl border text-xs ${
+                className={`p-3 rounded-[10px] border text-[12px] ${
                   activeHere
-                    ? 'bg-violet-500/15 border-violet-400/50 text-violet-200'
+                    ? 'bg-[#232325] border-white/[0.16] text-[#EDEDED]'
                     : doneCount > 0
-                      ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200'
-                      : 'bg-[#0B111E] border-white/[0.06] text-slate-500'
+                      ? 'bg-[#141415] border-white/[0.08] text-[#EDEDED]'
+                      : 'bg-[#141415] border-white/[0.06] text-[#85858B]'
                 }`}
               >
-                <div className="flex justify-between font-mono-tc text-[10px]">
+                <div className="flex justify-between font-mono-tc text-[11px] text-[#85858B]">
                   <span>0{idx + 1}</span>
-                  <span>{activeHere ? 'Live' : doneCount > 0 ? `${doneCount}✓` : '—'}</span>
+                  <span className={activeHere ? 'text-[#E5484D]' : doneCount > 0 ? 'text-[#4CC38A]' : ''}>
+                    {activeHere ? 'Live' : doneCount > 0 ? `${doneCount} done` : '—'}
+                  </span>
                 </div>
-                <div className="font-medium mt-0.5">{st.label}</div>
-                {activeHere && <div className="h-1 mt-1.5 rounded-full progress-active-shimmer" />}
+                <div className="font-medium mt-1">{st.label}</div>
+                {activeHere && (
+                  <div className="h-1 mt-2 rounded-full bg-[#0F0F10] overflow-hidden">
+                    <div className="h-full w-2/3 rounded-full progress-active-bar" />
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
 
         {jobs.some((j) => j.status === 'failed' || j.status === 'running') && (
-          <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
+          <div className="space-y-1.5 pt-2.5 border-t border-white/[0.08]">
             {jobs
               .filter((j) => j.status === 'failed' || j.status === 'running')
               .slice(0, 4)
               .map((j) => (
-                <div key={j.id as string} className="flex items-center justify-between text-xs bg-[#0B111E] px-3 py-2 rounded-lg">
-                  <span className="text-slate-300 truncate">
+                <div key={j.id as string} className="flex items-center justify-between text-[12px] bg-[#141415] border border-white/[0.06] px-3 py-2 rounded-[8px]">
+                  <span className="text-[#A1A1A6] truncate">
                     {prettyStatus(j.job_type as string)} {j.error_message ? `— ${j.error_message}` : `(${j.progress_pct}%)`}
                   </span>
                   {j.status === 'failed' && (
                     <button
+                      type="button"
                       onClick={async () => {
                         await api(`/api/jobs/${j.id}/retry`, { method: 'POST' });
                         load();
                       }}
-                      className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 flex items-center gap-1 cursor-pointer"
+                      className="h-7 px-2.5 btn-secondary text-[11px] inline-flex items-center gap-1 cursor-pointer"
                     >
-                      <RotateCw className="w-3 h-3" /> Retry
+                      <RotateCw className="w-3 h-3" strokeWidth={1.5} /> Retry
                     </button>
                   )}
                 </div>
@@ -259,21 +269,21 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
         )}
       </div>
 
-      {/* Filters */}
+      {/* Filters & Batch Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <Select
             value={episodeFilter}
             onChange={setEpisodeFilter}
             className="w-44"
-            options={[{ value: '', label: 'All Episodes' }, ...episodes.map((ep) => ({ value: ep.id as string, label: ep.code as string }))]}
+            options={[{ value: '', label: 'All episodes' }, ...episodes.map((ep) => ({ value: ep.id as string, label: ep.code as string }))]}
           />
           <Select
             value={statusFilter}
             onChange={setStatusFilter}
             className="w-40"
             options={[
-              { value: '', label: 'All Statuses' },
+              { value: '', label: 'All statuses' },
               ...['generating', 'suggested', 'awaiting_review', 'approved', 'scheduled', 'published', 'rejected'].map((s) => ({
                 value: s,
                 label: prettyStatus(s),
@@ -285,7 +295,7 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
             onChange={setSortBy}
             className="w-40"
             options={[
-              { value: 'score', label: 'Highest Score' },
+              { value: 'score', label: 'Highest score' },
               { value: 'newest', label: 'Newest' },
               { value: 'duration', label: 'Longest' },
             ]}
@@ -295,213 +305,248 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
         <div className="flex flex-wrap items-center gap-2">
           {isProducer && clips.length > 0 && (
             <button
+              type="button"
               onClick={() =>
                 setSelectedIds((prev) =>
                   prev.length === clips.length ? [] : clips.map((c) => c.id as string)
                 )
               }
-              className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/10 text-slate-300 text-xs cursor-pointer"
+              className="h-9 px-3 btn-secondary text-[12px] cursor-pointer"
             >
-              {selectedIds.length === clips.length ? 'Clear Selection' : 'Select All'}
+              {selectedIds.length === clips.length ? 'Clear selection' : 'Select all'}
             </button>
           )}
           {isProducer && selectedIds.length > 0 && (
             <>
-              <button onClick={() => batchAction('render')} className="px-3 py-1.5 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 text-violet-200 text-xs cursor-pointer">
+              <button type="button" onClick={() => batchAction('render')} className="h-9 px-3 btn-secondary text-[12px] cursor-pointer">
                 Render ({selectedIds.length})
               </button>
-              <button onClick={() => batchAction('approve')} className="px-3 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-[#070A12] font-semibold text-xs cursor-pointer">
+              <button type="button" onClick={() => batchAction('approve')} className="h-9 px-3 btn-primary text-[12px] cursor-pointer">
                 Approve ({selectedIds.length})
               </button>
               <button
+                type="button"
                 onClick={() => batchAction('delete')}
-                className="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/35 text-rose-200 font-medium text-xs flex items-center gap-1 cursor-pointer"
+                className="h-9 px-3 rounded-[8px] bg-[#E5484D]/12 hover:bg-[#E5484D]/22 border border-[#E5484D]/30 text-[#E5484D] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
-                <Trash2 className="w-3.5 h-3.5" /> Delete ({selectedIds.length})
+                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} /> Delete ({selectedIds.length})
               </button>
             </>
           )}
-          <div className="flex bg-[#101726] p-1 rounded-lg border border-white/[0.08]">
-            <button onClick={() => setViewMode('grid')} className={`p-1.5 rounded-md cursor-pointer ${viewMode === 'grid' ? 'bg-sky-500/20 text-sky-300' : 'text-slate-400'}`}>
-              <Grid className="w-3.5 h-3.5" />
+          <div className="flex bg-[#19191B] p-0.5 rounded-[8px] border border-white/[0.08]">
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              className={`h-8 w-8 rounded-[6px] inline-flex items-center justify-center cursor-pointer transition-colors ${
+                viewMode === 'grid' ? 'bg-[#232325] text-[#EDEDED]' : 'text-[#85858B] hover:text-[#EDEDED]'
+              }`}
+            >
+              <Grid className="w-4 h-4" strokeWidth={1.5} />
             </button>
-            <button onClick={() => setViewMode('list')} className={`p-1.5 rounded-md cursor-pointer ${viewMode === 'list' ? 'bg-sky-500/20 text-sky-300' : 'text-slate-400'}`}>
-              <List className="w-3.5 h-3.5" />
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              className={`h-8 w-8 rounded-[6px] inline-flex items-center justify-center cursor-pointer transition-colors ${
+                viewMode === 'list' ? 'bg-[#232325] text-[#EDEDED]' : 'text-[#85858B] hover:text-[#EDEDED]'
+              }`}
+            >
+              <List className="w-4 h-4" strokeWidth={1.5} />
             </button>
           </div>
         </div>
       </div>
 
-      {/* Clip Cards (ref lets us auto-pause any playing card video before opening the Timeline Editor!) */}
+      {/* Clip Cards — Video Frames Are The Visual Hero */}
       <div ref={clipsContainerRef}>
-      {clips.length === 0 ? (
-        <div className="hud-card p-12 text-center text-xs text-slate-400">
-          <Scissors className="w-8 h-8 mx-auto mb-2 text-slate-600" />
-          No clips yet. Click <strong>Find Viral Clips</strong> to transcribe an episode and extract only its strongest moments.
-        </div>
-      ) : viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {clips.map((c) => {
-            const score = Number(c.quality_score || 0);
-            const checked = selectedIds.includes(c.id as string);
-            const sb = (c.scoring_breakdown as Record<string, unknown>) || {};
-            return (
-              <div key={c.id as string} className="hud-card hud-card-interactive overflow-hidden flex flex-col justify-between">
-                <div className="relative aspect-[9/12] bg-[#070A12] flex items-center justify-center overflow-hidden">
-                  {c.rendered_media_asset_id ? (
-                    <video controls preload="metadata" src={`/api/media/${c.rendered_media_asset_id}/stream`} className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="text-center p-4 text-xs text-slate-500">
-                      <Play className="w-7 h-7 mx-auto mb-1 opacity-40" />
-                      {c.status === 'generating' ? 'Rendering...' : 'Pending render'}
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={checked}
-                    onClick={() =>
-                      setSelectedIds((prev) => (checked ? prev.filter((id) => id !== c.id) : [...prev, c.id as string]))
-                    }
-                    className={`absolute top-3 left-3 w-5 h-5 rounded-md border flex items-center justify-center transition cursor-pointer ${
-                      checked
-                        ? 'bg-sky-400 border-sky-300 text-[#070A12]'
-                        : 'bg-[#080C15]/80 border-white/25 hover:border-sky-400/70 text-transparent'
-                    }`}
-                    title={checked ? 'Deselect clip' : 'Select clip'}
-                  >
-                    <Check className="w-3.5 h-3.5 stroke-[3]" />
-                  </button>
-
-                  <div className="absolute top-3 left-10 flex items-center gap-1">
-                    {Boolean(sb.hookFirst) && (
-                      <span className="px-1.5 py-0.5 rounded bg-amber-400 text-[#070A12] font-bold text-[9px] uppercase tracking-wide shadow">
-                        Hook First
-                      </span>
+        {clips.length === 0 ? (
+          <div className="studio-card p-12 text-center text-[13px] text-[#85858B]">
+            <Scissors className="w-6 h-6 mx-auto mb-2.5 text-[#85858B]" strokeWidth={1.5} />
+            No clips yet. Select <span className="text-[#EDEDED]">Find clips</span> to extract moments from an episode.
+          </div>
+        ) : viewMode === 'grid' ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {clips.map((c) => {
+              const score = Number(c.quality_score || 0);
+              const checked = selectedIds.includes(c.id as string);
+              const sb = (c.scoring_breakdown as Record<string, unknown>) || {};
+              return (
+                <div key={c.id as string} className="studio-card studio-card-hover overflow-hidden flex flex-col justify-between">
+                  <div className="relative aspect-[9/12] bg-[#0F0F10] flex items-center justify-center overflow-hidden">
+                    {c.rendered_media_asset_id ? (
+                      <video controls preload="metadata" src={`/api/media/${c.rendered_media_asset_id}/stream`} className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="text-center p-4 text-[12px] text-[#85858B]">
+                        <Play className="w-6 h-6 mx-auto mb-1.5 opacity-50" strokeWidth={1.5} />
+                        {c.status === 'generating' ? 'Rendering...' : 'Pending render'}
+                      </div>
                     )}
-                    {Number(sb.beatCount || 1) >= 2 && (
-                      <span className="px-1.5 py-0.5 rounded bg-sky-400 text-[#070A12] font-bold text-[9px] uppercase tracking-wide shadow">
-                        {Number(sb.beatCount)} Cuts
-                      </span>
-                    )}
-                  </div>
 
-                  <div className={`absolute top-2.5 right-2.5 w-10 h-11 rating-shield bg-gradient-to-b ${scoreShieldStyle(score)} flex flex-col items-center justify-center`}>
-                    <span className="font-display font-bold text-sm leading-none">{score}</span>
-                    <span className="text-[8px] font-bold">VIRAL</span>
-                  </div>
-
-                  <div className="absolute bottom-2 left-2 right-2 flex justify-between pointer-events-none">
-                    <span className="px-2 py-0.5 rounded-md bg-black/75 font-mono-tc text-[10px] text-white">
-                      {Number(c.duration_seconds || 0).toFixed(0)}s · {c.aspect_ratio as string}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-md bg-black/75 text-[10px] text-violet-200">
-                      {prettyStatus(c.framing_mode as string)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono-tc text-[11px]" style={{ color: c.brand_color as string }}>{c.episode_code as string}</span>
-                    <span className={`px-2 py-0.5 rounded-md border text-[10px] ${statusColor(c.status as string)}`}>{prettyStatus(c.status as string)}</span>
-                  </div>
-                  <div className="font-medium text-sm text-white line-clamp-2">{c.suggested_title as string}</div>
-                  {Boolean(c.rationale) && (
-                    <div className="text-[11px] text-slate-400 line-clamp-2">{String(c.rationale)}</div>
-                  )}
-
-                  <div className="flex items-center gap-1.5 pt-2 border-t border-white/[0.06]">
                     <button
-                      onClick={() => openTimelineEditor(c.id as string)}
-                      className="flex-1 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/25 text-xs font-medium text-sky-200 flex items-center justify-center gap-1.5 cursor-pointer"
+                      type="button"
+                      role="checkbox"
+                      aria-checked={checked}
+                      onClick={() =>
+                        setSelectedIds((prev) => (checked ? prev.filter((id) => id !== c.id) : [...prev, c.id as string]))
+                      }
+                      className={`absolute top-3 left-3 w-5 h-5 rounded-[5px] border flex items-center justify-center transition-colors cursor-pointer ${
+                        checked
+                          ? 'bg-[#EDEDED] border-[#EDEDED] text-[#0F0F10]'
+                          : 'bg-[#0F0F10]/80 border-white/25 hover:border-white/60 text-transparent'
+                      }`}
+                      title={checked ? 'Deselect clip' : 'Select clip'}
                     >
-                      <Sliders className="w-3 h-3" /> Edit Timeline
+                      <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
                     </button>
-                    {isProducer && c.status !== 'approved' && Boolean(c.rendered_version_id) && (
-                      <button
-                        onClick={async () => {
-                          await api(`/api/clips/${c.id}/decision`, { method: 'POST', body: { decision: 'approved' } });
-                          playTone('milestone');
-                          load();
-                        }}
-                        className="p-1.5 rounded-lg bg-emerald-400 text-[#070A12] cursor-pointer"
-                        title="Approve"
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                      </button>
+
+                    <div className="absolute top-3 left-10 flex items-center gap-1">
+                      {Boolean(sb.hookFirst) && (
+                        <span className="px-1.5 py-0.5 rounded-[5px] bg-[#0F0F10]/85 border border-white/[0.12] text-[#E5A93B] font-mono-tc text-[10px]">
+                          Hook
+                        </span>
+                      )}
+                      {Number(sb.beatCount || 1) >= 2 && (
+                        <span className="px-1.5 py-0.5 rounded-[5px] bg-[#0F0F10]/85 border border-white/[0.12] text-[#EDEDED] font-mono-tc text-[10px]">
+                          {Number(sb.beatCount)} cuts
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Clean Mono Score Plate (No arcade shield!) */}
+                    <div className="absolute top-3 right-3 px-2 py-0.5 rounded-[6px] bg-[#0F0F10]/85 border border-white/[0.12] font-mono-tc text-[11px] font-medium text-[#EDEDED]">
+                      {score} / 99
+                    </div>
+
+                    <div className="absolute bottom-2.5 left-2.5 right-2.5 flex justify-between pointer-events-none">
+                      <span className="px-2 py-0.5 rounded-[5px] bg-[#0F0F10]/80 font-mono-tc text-[11px] text-[#EDEDED]">
+                        {Number(c.duration_seconds || 0).toFixed(0)}s · {c.aspect_ratio as string}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-[5px] bg-[#0F0F10]/80 text-[11px] text-[#A1A1A6]">
+                        {prettyStatus(c.framing_mode as string)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 font-mono-tc text-[11px] text-[#85858B]">
+                        <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: c.brand_color as string }} />
+                        {c.episode_code as string}
+                      </span>
+                      <span className={`px-2 py-0.5 rounded-[5px] border text-[11px] ${statusColor(c.status as string)}`}>
+                        {prettyStatus(c.status as string)}
+                      </span>
+                    </div>
+                    <div className="font-medium text-[14px] text-[#EDEDED] line-clamp-2 leading-snug">{c.suggested_title as string}</div>
+                    {Boolean(c.rationale) && (
+                      <div className="text-[12px] text-[#85858B] line-clamp-2 leading-relaxed">{String(c.rationale)}</div>
                     )}
-                    {isProducer && (
+
+                    <div className="flex items-center gap-2 pt-3 border-t border-white/[0.08]">
                       <button
-                        onClick={() => deleteClip(c.id as string, c.suggested_title as string)}
-                        className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 cursor-pointer"
-                        title="Delete clip"
+                        type="button"
+                        onClick={() => openTimelineEditor(c.id as string)}
+                        className="flex-1 h-8 btn-secondary text-[12px] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Sliders className="w-3.5 h-3.5 text-[#A1A1A6]" strokeWidth={1.5} /> Edit timeline
                       </button>
-                    )}
+                      {isProducer && c.status !== 'approved' && Boolean(c.rendered_version_id) && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await api(`/api/clips/${c.id}/decision`, { method: 'POST', body: { decision: 'approved' } });
+                            playTone('milestone');
+                            load();
+                          }}
+                          className="h-8 w-8 rounded-[8px] bg-[#4CC38A]/15 hover:bg-[#4CC38A]/25 border border-[#4CC38A]/30 text-[#4CC38A] inline-flex items-center justify-center cursor-pointer transition-colors"
+                          title="Approve"
+                        >
+                          <CheckCircle2 className="w-4 h-4" strokeWidth={1.5} />
+                        </button>
+                      )}
+                      {isProducer && (
+                        <button
+                          type="button"
+                          onClick={() => deleteClip(c.id as string, c.suggested_title as string)}
+                          className="h-8 w-8 rounded-[8px] hover:bg-[#E5484D]/15 text-[#85858B] hover:text-[#E5484D] inline-flex items-center justify-center cursor-pointer transition-colors"
+                          title="Delete clip"
+                        >
+                          <Trash2 className="w-4 h-4" strokeWidth={1.5} />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="hud-card overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="border-b border-white/[0.07] text-slate-400">
-                <th className="p-3.5 text-left font-medium">Clip</th>
-                <th className="p-3.5 text-left font-medium">Episode</th>
-                <th className="p-3.5 text-left font-medium">Duration</th>
-                <th className="p-3.5 text-left font-medium">Score</th>
-                <th className="p-3.5 text-left font-medium">Status</th>
-                <th className="p-3.5 text-right font-medium">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {clips.map((c) => (
-                <tr key={c.id as string} className="border-b border-white/[0.05]">
-                  <td className="p-3.5 font-medium text-white">{c.suggested_title as string}</td>
-                  <td className="p-3.5 font-mono-tc" style={{ color: c.brand_color as string }}>{c.episode_code as string}</td>
-                  <td className="p-3.5 font-mono-tc text-slate-400">{Number(c.duration_seconds || 0).toFixed(0)}s</td>
-                  <td className="p-3.5 font-display font-bold text-amber-300">{c.quality_score as number}/99</td>
-                  <td className="p-3.5"><span className={`px-2 py-0.5 rounded-md border text-[10px] ${statusColor(c.status as string)}`}>{prettyStatus(c.status as string)}</span></td>
-                  <td className="p-3.5 text-right space-x-1.5">
-                    <button onClick={() => openTimelineEditor(c.id as string)} className="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-200 text-xs cursor-pointer">
-                      Edit Timeline
-                    </button>
-                    {isProducer && (
-                      <button onClick={() => deleteClip(c.id as string, c.suggested_title as string)} className="p-1 rounded text-slate-400 hover:text-rose-400 cursor-pointer">
-                        <Trash2 className="w-3.5 h-3.5 inline" />
-                      </button>
-                    )}
-                  </td>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="studio-card overflow-x-auto">
+            <table className="w-full text-[13px]">
+              <thead>
+                <tr className="border-b border-white/[0.08] text-[12px] text-[#85858B]">
+                  <th className="p-3.5 text-left font-normal">Clip</th>
+                  <th className="p-3.5 text-left font-normal">Episode</th>
+                  <th className="p-3.5 text-left font-normal">Duration</th>
+                  <th className="p-3.5 text-left font-normal">Score</th>
+                  <th className="p-3.5 text-left font-normal">Status</th>
+                  <th className="p-3.5 text-right font-normal">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody className="divide-y divide-white/[0.05]">
+                {clips.map((c) => (
+                  <tr key={c.id as string} className="hover:bg-[#232325]/50 transition-colors">
+                    <td className="p-3.5 font-medium text-[#EDEDED]">{c.suggested_title as string}</td>
+                    <td className="p-3.5 font-mono-tc text-[12px] text-[#A1A1A6]">
+                      <span className="inline-block w-1.5 h-1.5 rounded-full mr-1.5" style={{ backgroundColor: c.brand_color as string }} />
+                      {c.episode_code as string}
+                    </td>
+                    <td className="p-3.5 font-mono-tc text-[#85858B]">{Number(c.duration_seconds || 0).toFixed(0)}s</td>
+                    <td className="p-3.5 font-mono-tc text-[#EDEDED]">{c.quality_score as number} / 99</td>
+                    <td className="p-3.5">
+                      <span className={`px-2 py-0.5 rounded-[5px] border text-[11px] ${statusColor(c.status as string)}`}>
+                        {prettyStatus(c.status as string)}
+                      </span>
+                    </td>
+                    <td className="p-3.5 text-right space-x-2">
+                      <button type="button" onClick={() => openTimelineEditor(c.id as string)} className="h-7 px-2.5 btn-secondary text-[12px] cursor-pointer">
+                        Edit timeline
+                      </button>
+                      {isProducer && (
+                        <button
+                          type="button"
+                          onClick={() => deleteClip(c.id as string, c.suggested_title as string)}
+                          className="p-1.5 rounded-[6px] text-[#85858B] hover:text-[#E5484D] cursor-pointer align-middle"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 inline" strokeWidth={1.5} />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
-      {/* Quality-Driven Find Viral Clips Modal (NO arbitrary fixed clip quota!) */}
+      {/* Find Clips Modal */}
       {genOpen && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <form onSubmit={launchClipFactory} className="w-full max-w-md rounded-2xl bg-[#0F172A] border border-white/12 p-6 space-y-4 dropdown-pop text-xs">
-            <div className="flex items-center justify-between">
+        <div className="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4">
+          <form onSubmit={launchClipFactory} className="w-full max-w-md rounded-[16px] bg-[#19191B] border border-white/[0.10] p-6 space-y-5 dropdown-pop text-[13px]">
+            <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="font-display text-lg font-bold text-white">Find Viral Clips</h2>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  AI listens to the real speech and keeps only moments worth posting — never forced filler.
+                <h2 className="text-[18px] font-medium text-[#EDEDED]">Find clips</h2>
+                <p className="text-[12px] text-[#85858B] mt-1">
+                  Transcribes speech locally and extracts high-retention moments without fixed filler quotas.
                 </p>
               </div>
-              <button type="button" onClick={() => setGenOpen(false)} className="p-1 text-slate-400 hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setGenOpen(false)} className="p-1 text-[#85858B] hover:text-[#EDEDED] cursor-pointer">
+                <X className="w-4 h-4" strokeWidth={1.5} />
+              </button>
             </div>
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               <div>
-                <label className="block text-slate-400 mb-1">Episode</label>
+                <label className="block text-[12px] text-[#A1A1A6] mb-1.5">Episode</label>
                 <Select
                   value={genForm.episode_id}
                   onChange={(v) => setGenForm({ ...genForm, episode_id: v })}
@@ -511,29 +556,29 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-400 mb-1">Quality Bar</label>
+                  <label className="block text-[12px] text-[#A1A1A6] mb-1.5">Quality bar</label>
                   <Select
                     value={genForm.quality_bar}
                     onChange={(v) => setGenForm({ ...genForm, quality_bar: v as 'strict' | 'balanced' | 'generous' })}
                     className="w-full"
                     options={[
-                      { value: 'strict', label: 'Strict (Bangers Only)' },
-                      { value: 'balanced', label: 'Balanced (Recommended)' },
-                      { value: 'generous', label: 'More Options' },
+                      { value: 'strict', label: 'Strict' },
+                      { value: 'balanced', label: 'Balanced' },
+                      { value: 'generous', label: 'More options' },
                     ]}
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-400 mb-1">Framing Style</label>
+                  <label className="block text-[12px] text-[#A1A1A6] mb-1.5">Framing</label>
                   <Select
                     value={genForm.framing_mode}
                     onChange={(v) => setGenForm({ ...genForm, framing_mode: v })}
                     className="w-full"
                     options={[
-                      { value: 'auto', label: 'Auto Face Track (9:16)' },
-                      { value: 'active_speaker', label: 'Speaker Vertical Crop' },
-                      { value: 'split_2up', label: '2-Speaker Split' },
-                      { value: 'panel_safe', label: 'Group Panel Safe' },
+                      { value: 'auto', label: 'Auto face track' },
+                      { value: 'active_speaker', label: 'Speaker 9:16' },
+                      { value: 'split_2up', label: '2-speaker split' },
+                      { value: 'panel_safe', label: 'Group panel safe' },
                     ]}
                   />
                 </div>
@@ -544,36 +589,33 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
                 role="switch"
                 aria-checked={genForm.enable_hook_first}
                 onClick={() => setGenForm((f) => ({ ...f, enable_hook_first: !f.enable_hook_first }))}
-                className={`w-full px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-left transition cursor-pointer ${
-                  genForm.enable_hook_first
-                    ? 'bg-amber-400/10 border-amber-400/40 text-amber-100'
-                    : 'bg-[#0B111E] border-white/[0.08] text-slate-300'
-                }`}
+                className="w-full px-3.5 py-3 rounded-[10px] bg-[#141415] border border-white/[0.08] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
               >
                 <div>
-                  <div className="font-medium">Auto Cold-Open Hook Tease</div>
-                  <div className="text-[11px] text-slate-400">Pull the peak punchline to 0:00 if it beats the start</div>
+                  <div className="text-[13px] font-medium text-[#EDEDED]">Auto cold-open hook</div>
+                  <div className="text-[12px] text-[#85858B]">Place the punchiest spoken line at 0:00</div>
                 </div>
                 <span
-                  className={`w-9 h-5 rounded-full p-0.5 transition flex items-center shrink-0 ${
-                    genForm.enable_hook_first ? 'bg-amber-400 justify-end' : 'bg-white/10 justify-start'
+                  className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
+                    genForm.enable_hook_first ? 'bg-[#EDEDED] justify-end' : 'bg-[#232325] justify-start'
                   }`}
                 >
-                  <span className={`w-4 h-4 rounded-full ${genForm.enable_hook_first ? 'bg-[#070A12]' : 'bg-slate-400'}`} />
+                  <span className={`w-4 h-4 rounded-full ${genForm.enable_hook_first ? 'bg-[#0F0F10]' : 'bg-[#85858B]'}`} />
                 </span>
               </button>
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setGenOpen(false)} className="px-4 py-2 rounded-lg bg-white/[0.06] cursor-pointer">Cancel</button>
-              <button type="submit" className="px-4 py-2 rounded-lg bg-violet-400 hover:bg-violet-300 text-[#070A12] font-semibold cursor-pointer">
-                Analyze & Clip
+              <button type="button" onClick={() => setGenOpen(false)} className="h-9 px-4 btn-secondary text-[13px] cursor-pointer">
+                Cancel
+              </button>
+              <button type="submit" className="h-9 px-4 btn-primary text-[13px] cursor-pointer">
+                Analyze & clip
               </button>
             </div>
           </form>
         </div>
       )}
 
-      {/* Full-Screen Multi-Track Clip Studio Timeline Editor */}
       {activeEditorClipId && (
         <ClipTimelineEditor
           clipId={activeEditorClipId}

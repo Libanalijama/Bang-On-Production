@@ -1,7 +1,7 @@
 # Handover — Current Project State
 
-**Last Updated:** 2026-11-26 (v0.6.0 — Pro Draggable NLE Clip Timeline Editor with Waveforms/Split/Zoom/Trim Handles, Global Back/Forward Navigation, Video-Transcript Grounded AI SEO & Studio UX Polish)
-**Current Stage:** Stages 1–7 + v0.6.0 Creator Studio & Real Local AI Engine Verified Passing (8/8 E2E Tests Green)
+**Last Updated:** 2026-11-26 (v0.7.0 — Unslop Graphite Broadcast Studio Redesign across all pages, Geist + Geist Mono typography, Show Readiness Chart, Anodized Studio Rank Pass, and Bang On Crimson Broadcast Playhead; inspired by `unslop` by Damir Sokolovsky / `@heydamir`, CC BY 4.0)
+**Current Stage:** Stages 1–7 + v0.7.0 Unslop Graphite Studio Redesign Verified Passing (8/8 E2E Tests Green)
 
 ## What Is Built & Verified Working
 1. **Backend API (`apps/api`):**
@@ -11,9 +11,9 @@
 2. **Local / NAS Media & Clip Factory Worker (`services/media-worker/worker.py`):**
    - Outbound-authenticated HTTP polling (`X-Worker-Token`), never exposes NAS publicly.
    - Real FFmpeg 9 + Apple VideoToolbox / `libx264` proxy transcoding, audio extraction, `whisper.cpp` / FFmpeg VAD transcription, show-specific multimodal highlight detection, 4-mode reframing (`active_speaker`, `split_2up` for 2-presenter shows, `panel_safe` for 7-person panel shows, `manual_crop`), and zero-royalty ASS karaoke captions + official Bang On logo overlay.
-3. **Gamified Studio Web UI (`apps/web`):**
-   - Built with React 19 + Vite 6 + Tailwind v4 (`dist/` compiled cleanly in 1.80s, served directly by `apps/api` at `http://127.0.0.1:4000` or Vite dev on `:5173`).
-   - Football Manager × EA Sports FC × Valorant × Frame.io design system with authentic Bang On & CMIIW logos, show color identities, 8-node Interactive Progression Map, Clip Factory stage telemetry & rating cards, Frame.io Cinema Review theatre with Canvas markup & side-by-side compare, and toggleable animations & optional Web Audio SFX.
+3. **Graphite Broadcast Studio Web UI (`apps/web`):**
+   - Built with React 19 + Vite 6 + Tailwind v4 (`dist/` compiled cleanly, served directly by `apps/api` at `http://127.0.0.1:4000` or Vite dev on `:5173`).
+   - Dark Graphite broadcast edit-suite design system (`#0F0F10 / #141415 / #19191B / #232325`, `Geist` + `Geist Mono`, 8% hairlines, warm off-white primary CTAs, Bang On Crimson `#E5484D` live broadcast tally & playhead) applied using `unslop` (`@heydamir`, CC BY 4.0), featuring the SVG multi-show Production Readiness Chart, anodized Studio Rank Pass, unified 6-stage Episode Workspace, multi-track NLE Clip Timeline Editor, Frame.io Reviews theatre with Canvas markup & side-by-side compare, and toggleable animations & optional Web Audio SFX.
 4. **Premiere Pro UXP Plugin (`integrations/premiere-uxp`):** Starter panel ready to load via Adobe UXP Developer Tool.
 5. **Verified Tests (`npm test`):** All 7 E2E tests (Tests 1–7) passed on Apple M4 with real FFmpeg synthesis & real Python worker execution.
 

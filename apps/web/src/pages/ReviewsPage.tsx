@@ -90,7 +90,7 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
   // Canvas Drawing Annotations
   const [drawMode, setDrawMode] = useState(false);
   const [drawTool, setDrawTool] = useState<'pen' | 'arrow' | 'rect' | 'ellipse'>('pen');
-  const [drawColor, setDrawColor] = useState('#F43F5E');
+  const [drawColor, setDrawColor] = useState('#E5484D');
   const [draftShapes, setDraftShapes] = useState<Shape[]>([]);
   const drawingRef = useRef<Shape | null>(null);
 
@@ -485,8 +485,8 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
   const hasRange = rangeStart != null || rangeEnd != null;
 
   return (
-    <div className="h-[calc(100vh-5.5rem)] flex flex-col gap-3">
-      {/* Clean Review Header */}
+    <div className="h-[calc(100vh-5.5rem)] flex flex-col gap-3 page-enter">
+      {/* Review Header */}
       <div className="hud-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
         <div className="flex items-center gap-2 flex-wrap">
           <Select
@@ -523,11 +523,11 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
           {versions.length >= 2 && (
             <button
               onClick={() => setCompareMode((m) => !m)}
-              className={`px-2.5 py-1.5 rounded-lg text-xs border flex items-center gap-1.5 cursor-pointer transition ${
-                compareMode ? 'bg-sky-500/20 border-sky-400/50 text-sky-200' : 'bg-white/[0.04] border-white/10 text-slate-300 hover:text-white'
+              className={`h-8 px-2.5 rounded-lg text-[12px] border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                compareMode ? 'nav-active border-[rgba(237,237,237,0.18)] text-[#EDEDED]' : 'btn-secondary text-[#A1A1A6] hover:text-[#EDEDED]'
               }`}
             >
-              <Columns2 className="w-3.5 h-3.5" /> Compare
+              <Columns2 className="w-3.5 h-3.5" strokeWidth={1.5} /> Compare
             </button>
           )}
         </div>
@@ -537,45 +537,45 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
             <>
               <button
                 onClick={createManualClipFromRange}
-                className="px-2.5 py-1.5 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/30 text-violet-200 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                className="h-8 px-2.5 rounded-lg btn-secondary text-[12px] inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Scissors className="w-3.5 h-3.5" /> Create Clip
+                <Scissors className="w-3.5 h-3.5 text-[#85858B]" strokeWidth={1.5} /> Create clip
               </button>
               <button
                 onClick={downloadPremiereMarkers}
-                className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer"
+                className="h-8 px-2.5 rounded-lg btn-secondary text-[12px] inline-flex items-center gap-1.5 cursor-pointer"
                 title="Export timeline markers for Adobe Premiere Pro"
               >
-                <Download className="w-3.5 h-3.5" /> Markers
+                <Download className="w-3.5 h-3.5 text-[#85858B]" strokeWidth={1.5} /> Markers
               </button>
               {isProducer && (
                 <>
                   <button
                     onClick={generateShareLink}
-                    className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer"
+                    className="h-8 px-2.5 rounded-lg btn-secondary text-[12px] inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Share2 className="w-3.5 h-3.5" /> Share
+                    <Share2 className="w-3.5 h-3.5 text-[#85858B]" strokeWidth={1.5} /> Share
                   </button>
                   {activeVersion.approval_status === 'approved' ? (
                     <button
                       onClick={undoApproval}
-                      className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-200 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                      className="h-8 px-2.5 rounded-lg btn-secondary text-[#E5A93B] text-[12px] inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      <Undo2 className="w-3.5 h-3.5" /> Undo Approval
+                      <Undo2 className="w-3.5 h-3.5" strokeWidth={1.5} /> Undo approval
                     </button>
                   ) : (
                     <>
                       <button
                         onClick={() => decideVersion('changes_requested')}
-                        className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 text-xs font-medium flex items-center gap-1 cursor-pointer"
+                        className="h-8 px-2.5 rounded-lg btn-secondary text-[#E5484D] hover:bg-[#E5484D]/12 text-[12px] inline-flex items-center gap-1 cursor-pointer"
                       >
-                        <XCircle className="w-3.5 h-3.5" /> Revisions
+                        <XCircle className="w-3.5 h-3.5" strokeWidth={1.5} /> Revisions
                       </button>
                       <button
                         onClick={() => decideVersion('approved')}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-[#070A12] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                        className="h-8 px-3 rounded-lg btn-primary text-[12px] inline-flex items-center gap-1.5 cursor-pointer"
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Approve
+                        <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.5} /> Approve
                       </button>
                     </>
                   )}
@@ -587,34 +587,34 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
       </div>
 
       {msg && (
-        <div className="px-3.5 py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-300 shrink-0 flex items-center justify-between">
-          <span>{msg} {shareUrl && <code className="ml-2 text-sky-300">{shareUrl}</code>}</span>
-          <button onClick={() => { setMsg(''); setShareUrl(''); }} className="text-emerald-200 cursor-pointer"><X className="w-3.5 h-3.5" /></button>
+        <div className="px-3.5 py-2 rounded-lg bg-[#4CC38A]/10 border border-[#4CC38A]/25 text-[12px] text-[#EDEDED] shrink-0 flex items-center justify-between">
+          <span>{msg} {shareUrl && <code className="ml-2 font-mono-tc text-[#A1A1A6]">{shareUrl}</code>}</span>
+          <button onClick={() => { setMsg(''); setShareUrl(''); }} className="text-[#85858B] hover:text-[#EDEDED] cursor-pointer"><X className="w-3.5 h-3.5" strokeWidth={1.5} /></button>
         </div>
       )}
-      {err && <div className="px-3.5 py-2 rounded-lg bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300 shrink-0">{err}</div>}
+      {err && <div className="px-3.5 py-2 rounded-lg bg-[#E5484D]/10 border border-[#E5484D]/25 text-[12px] text-[#E5484D] shrink-0">{err}</div>}
 
       {/* Cinema Split */}
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5">
         {/* Video Theatre */}
-        <div className="lg:col-span-8 hud-card p-3.5 flex flex-col min-h-0 bg-[#070A12]">
+        <div className="lg:col-span-8 hud-card p-3.5 flex flex-col min-h-0 bg-[#0F0F10]">
           {!activeVersion ? (
-            <div className="flex-1 flex flex-col items-center justify-center text-center text-xs text-slate-400 p-8">
-              <MessageSquare className="w-9 h-9 text-slate-700 mb-2" />
-              No cut uploaded for this deliverable yet.
+            <div className="flex-1 flex flex-col items-center justify-center text-center text-[13px] text-[#85858B] p-8">
+              <MessageSquare className="w-8 h-8 text-[#606066] mb-2.5" strokeWidth={1.5} />
+              No cut uploaded for this deliverable yet
               {activeDel && (
                 <button
                   onClick={() => onNavigate({ page: 'episodes', episodeId: activeDel.episode_id as string, episodeTab: 'versions' })}
-                  className="mt-3 px-4 py-2 rounded-lg bg-sky-400 text-[#070A12] font-semibold text-xs cursor-pointer"
+                  className="mt-3.5 h-9 px-4 rounded-lg btn-primary text-[13px] cursor-pointer"
                 >
-                  Upload First Cut
+                  Upload first cut
                 </button>
               )}
             </div>
           ) : (
             <>
               <div className={`flex-1 min-h-0 grid ${compareMode ? 'grid-cols-2 gap-2.5' : 'grid-cols-1'} items-center`}>
-                <div className="relative w-full h-full bg-black rounded-xl overflow-hidden flex items-center justify-center">
+                <div className="relative w-full h-full bg-black rounded-lg overflow-hidden flex items-center justify-center border border-[rgba(237,237,237,0.06)]">
                   <video
                     ref={videoRef}
                     src={`/api/media/${activeVersion.media_asset_id}/stream?preferProxy=true`}
@@ -642,7 +642,7 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                 </div>
 
                 {compareMode && compareVersion && (
-                  <div className="relative w-full h-full bg-black rounded-xl overflow-hidden flex items-center justify-center">
+                  <div className="relative w-full h-full bg-black rounded-lg overflow-hidden flex items-center justify-center border border-[rgba(237,237,237,0.06)]">
                     <video
                       ref={compareVideoRef}
                       muted
@@ -664,11 +664,11 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                 )}
               </div>
 
-              {/* Smooth Draggable Timeline Scrubber */}
+              {/* Smooth Draggable Broadcast Timeline Scrubber */}
               <div className="mt-3 space-y-2.5 shrink-0 select-none">
                 <div
                   ref={scrubberRef}
-                  className="relative h-8 bg-[#0E1627] rounded-lg border border-white/[0.08] cursor-ew-resize flex items-center px-1.5 group"
+                  className="relative h-8 bg-[#141415] rounded-lg border border-[rgba(237,237,237,0.08)] cursor-ew-resize flex items-center px-1.5 group"
                   onPointerDown={(e) => {
                     e.preventDefault();
                     e.currentTarget.setPointerCapture(e.pointerId);
@@ -697,25 +697,25 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                 >
                   {orderedRange && duration > 0 && (
                     <div
-                      className="absolute top-0 bottom-0 bg-violet-500/25 border-x border-violet-400 pointer-events-none"
+                      className="absolute top-0 bottom-0 bg-[#EDEDED]/12 border-x border-[#EDEDED]/45 pointer-events-none"
                       style={{
                         left: `${(orderedRange[0] / duration) * 100}%`,
                         width: `${((orderedRange[1] - orderedRange[0]) / duration) * 100}%`,
                       }}
                     />
                   )}
-                  <div className="w-full h-1.5 bg-white/[0.07] rounded-full overflow-hidden pointer-events-none">
+                  <div className="w-full h-1.5 bg-[#232325] rounded-full overflow-hidden pointer-events-none">
                     <div
-                      className="h-full bg-sky-400 rounded-full"
+                      className="h-full bg-[#EDEDED]/75 rounded-full"
                       style={{ width: `${duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0}%` }}
                     />
                   </div>
-                  {/* Draggable Blue Playhead Thumb */}
+                  {/* Bang On Crimson Broadcast Playhead Thumb */}
                   <div
-                    className="pointer-events-none absolute top-1 bottom-1 w-3 -ml-1.5 flex items-center justify-center"
+                    className="pointer-events-none absolute top-0.5 bottom-0.5 w-3 -ml-1.5 flex items-center justify-center"
                     style={{ left: `${duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0}%` }}
                   >
-                    <div className={`w-3 h-3 rounded-full bg-sky-400 border-2 border-[#070A12] shadow-[0_0_8px_rgba(56,189,248,0.9)] transition-transform ${scrubbing ? 'scale-125' : 'group-hover:scale-110'}`} />
+                    <div className={`w-3 h-3 rounded-full bg-[#E5484D] border-2 border-[#0F0F10] transition-transform ${scrubbing ? 'scale-125' : 'group-hover:scale-110'}`} />
                   </div>
                   {duration > 0 &&
                     comments
@@ -729,24 +729,24 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                             ev.stopPropagation();
                             seekTo(c.timestamp_seconds || 0);
                           }}
-                          className={`absolute top-1 w-2.5 h-2.5 -ml-1 rounded-full border border-black cursor-pointer z-10 ${
-                            c.status === 'resolved' ? 'bg-emerald-400' : c.priority === 'critical' ? 'bg-rose-500' : 'bg-amber-400'
+                          className={`absolute top-1 w-2 h-2 -ml-1 rounded-full border border-[#0F0F10] cursor-pointer z-10 ${
+                            c.status === 'resolved' ? 'bg-[#4CC38A]' : c.priority === 'critical' ? 'bg-[#E5484D]' : 'bg-[#E5A93B]'
                           }`}
                           style={{ left: `${Math.min(99, ((c.timestamp_seconds || 0) / duration) * 100)}%` }}
                         />
                       ))}
                 </div>
 
-                {/* Transport + Clear In/Out + Drawing Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                {/* Transport + In/Out + Drawing Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
                   <div className="flex items-center gap-1.5">
-                    <button onClick={togglePlay} className="p-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 text-[#070A12] cursor-pointer" title="Play/Pause (Space)">
-                      {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                    <button onClick={togglePlay} className="h-8 w-8 rounded-lg btn-primary inline-flex items-center justify-center cursor-pointer" title="Play/Pause (Space)">
+                      {playing ? <Pause className="w-3.5 h-3.5" strokeWidth={1.75} /> : <Play className="w-3.5 h-3.5" strokeWidth={1.75} />}
                     </button>
-                    <button onClick={() => stepFrame(-1)} className="px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 font-mono-tc cursor-pointer">-1f</button>
-                    <button onClick={() => stepFrame(1)} className="px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 font-mono-tc cursor-pointer">+1f</button>
-                    <span className="px-2.5 py-1.5 rounded-lg bg-[#0E1627] border border-white/[0.07] font-mono-tc text-sky-300">
-                      {formatTimecode(currentTime, fps)} / {formatTimecode(duration, fps)}
+                    <button onClick={() => stepFrame(-1)} className="h-8 px-2 rounded-lg btn-secondary font-mono-tc text-[11px] cursor-pointer">-1f</button>
+                    <button onClick={() => stepFrame(1)} className="h-8 px-2 rounded-lg btn-secondary font-mono-tc text-[11px] cursor-pointer">+1f</button>
+                    <span className="h-8 px-2.5 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.08)] font-mono-tc text-[12px] text-[#EDEDED] inline-flex items-center">
+                      {formatTimecode(currentTime, fps)} <span className="text-[#606066] mx-1">/</span> <span className="text-[#85858B]">{formatTimecode(duration, fps)}</span>
                     </span>
                     <Select
                       value={playbackRate}
@@ -764,22 +764,22 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                   </div>
 
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <button onClick={() => jumpComment(-1)} title="Prev Comment ([)" className="p-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 cursor-pointer">
-                      <ChevronLeft className="w-3.5 h-3.5" />
+                    <button onClick={() => jumpComment(-1)} title="Previous comment ([)" className="h-8 w-8 rounded-lg btn-secondary inline-flex items-center justify-center cursor-pointer">
+                      <ChevronLeft className="w-3.5 h-3.5" strokeWidth={1.5} />
                     </button>
-                    <button onClick={() => jumpComment(1)} title="Next Comment (])" className="p-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 cursor-pointer">
-                      <ChevronRight className="w-3.5 h-3.5" />
+                    <button onClick={() => jumpComment(1)} title="Next comment (])" className="h-8 w-8 rounded-lg btn-secondary inline-flex items-center justify-center cursor-pointer">
+                      <ChevronRight className="w-3.5 h-3.5" strokeWidth={1.5} />
                     </button>
 
                     {/* Range In / Out + Clear Button */}
-                    <div className="flex items-center gap-1 bg-[#0E1627] border border-white/[0.08] rounded-lg p-0.5">
+                    <div className="flex items-center gap-1 bg-[#141415] border border-[rgba(237,237,237,0.08)] rounded-lg p-0.5">
                       <button
                         onClick={() => {
                           setRangeStart(currentTime);
                           setCommentType('range');
                         }}
-                        className={`px-2 py-1 rounded-md font-mono-tc text-[11px] cursor-pointer ${
-                          rangeStart != null ? 'bg-violet-500/25 text-violet-200' : 'text-slate-300 hover:bg-white/[0.06]'
+                        className={`px-2 py-1 rounded-md font-mono-tc text-[11px] cursor-pointer transition-colors ${
+                          rangeStart != null ? 'bg-[#232325] text-[#EDEDED]' : 'text-[#85858B] hover:text-[#EDEDED]'
                         }`}
                         title="Set In Point (I)"
                       >
@@ -790,8 +790,8 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                           setRangeEnd(currentTime);
                           setCommentType('range');
                         }}
-                        className={`px-2 py-1 rounded-md font-mono-tc text-[11px] cursor-pointer ${
-                          rangeEnd != null ? 'bg-violet-500/25 text-violet-200' : 'text-slate-300 hover:bg-white/[0.06]'
+                        className={`px-2 py-1 rounded-md font-mono-tc text-[11px] cursor-pointer transition-colors ${
+                          rangeEnd != null ? 'bg-[#232325] text-[#EDEDED]' : 'text-[#85858B] hover:text-[#EDEDED]'
                         }`}
                         title="Set Out Point (O)"
                       >
@@ -800,10 +800,10 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                       {hasRange && (
                         <button
                           onClick={clearInOut}
-                          className="px-1.5 py-1 rounded-md text-[11px] text-rose-300 hover:bg-rose-500/20 flex items-center gap-0.5 cursor-pointer"
+                          className="px-1.5 py-1 rounded-md text-[11px] text-[#E5484D] hover:bg-[#E5484D]/12 inline-flex items-center gap-0.5 cursor-pointer"
                           title="Clear In & Out points"
                         >
-                          <X className="w-3 h-3" /> Clear
+                          <X className="w-3 h-3" strokeWidth={1.5} /> Clear
                         </button>
                       )}
                     </div>
@@ -812,11 +812,11 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                     <button
                       onClick={() => setDrawMode((d) => !d)}
                       title="Draw on frame (D)"
-                      className={`px-2.5 py-1.5 rounded-lg border text-xs flex items-center gap-1 cursor-pointer ${
-                        drawMode ? 'bg-rose-500/20 border-rose-400/50 text-rose-200' : 'bg-white/[0.05] border-white/10 text-slate-300'
+                      className={`h-8 px-2.5 rounded-lg border text-[12px] inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                        drawMode ? 'bg-[#E5484D]/15 border-[#E5484D]/40 text-[#EDEDED]' : 'btn-secondary text-[#A1A1A6]'
                       }`}
                     >
-                      <Pen className="w-3 h-3" /> Draw
+                      <Pen className="w-3 h-3" strokeWidth={1.5} /> Draw
                     </button>
                     {drawMode && (
                       <>
@@ -824,23 +824,23 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                           <button
                             key={t}
                             onClick={() => setDrawTool(t)}
-                            className={`p-1.5 rounded-lg cursor-pointer ${drawTool === t ? 'bg-sky-400 text-[#070A12]' : 'bg-white/[0.06] text-slate-300'}`}
+                            className={`h-8 w-8 rounded-lg inline-flex items-center justify-center cursor-pointer ${drawTool === t ? 'btn-primary' : 'btn-secondary'}`}
                             title={t}
                           >
-                            {t === 'pen' && <Pen className="w-3 h-3" />}
-                            {t === 'arrow' && <ArrowRight className="w-3 h-3" />}
-                            {t === 'rect' && <Square className="w-3 h-3" />}
-                            {t === 'ellipse' && <Circle className="w-3 h-3" />}
+                            {t === 'pen' && <Pen className="w-3 h-3" strokeWidth={1.5} />}
+                            {t === 'arrow' && <ArrowRight className="w-3 h-3" strokeWidth={1.5} />}
+                            {t === 'rect' && <Square className="w-3 h-3" strokeWidth={1.5} />}
+                            {t === 'ellipse' && <Circle className="w-3 h-3" strokeWidth={1.5} />}
                           </button>
                         ))}
                         <input type="color" value={drawColor} onChange={(e) => setDrawColor(e.target.value)} className="w-6 h-6 bg-transparent cursor-pointer" />
-                        <button onClick={() => setDraftShapes([])} title="Clear drawing" className="p-1.5 rounded-lg bg-white/[0.06] text-slate-300 cursor-pointer">
-                          <Eraser className="w-3 h-3" />
+                        <button onClick={() => setDraftShapes([])} title="Clear drawing" className="h-8 w-8 rounded-lg btn-secondary inline-flex items-center justify-center cursor-pointer">
+                          <Eraser className="w-3 h-3" strokeWidth={1.5} />
                         </button>
                       </>
                     )}
-                    <button onClick={() => videoRef.current?.requestFullscreen?.().catch(() => {})} title="Fullscreen (F)" className="p-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 cursor-pointer">
-                      <Maximize2 className="w-3.5 h-3.5" />
+                    <button onClick={() => videoRef.current?.requestFullscreen?.().catch(() => {})} title="Fullscreen (F)" className="h-8 w-8 rounded-lg btn-secondary inline-flex items-center justify-center cursor-pointer">
+                      <Maximize2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                     </button>
                   </div>
                 </div>
@@ -851,8 +851,8 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
 
         {/* Comments Panel */}
         <div className="lg:col-span-4 hud-card p-3.5 flex flex-col min-h-0">
-          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/[0.07] shrink-0">
-            <span className="font-display text-sm font-semibold text-white">Comments ({filteredComments.length})</span>
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[rgba(237,237,237,0.08)] shrink-0">
+            <span className="text-[14px] font-medium text-[#EDEDED]">Comments ({filteredComments.length})</span>
             <Select
               value={statusFilter}
               onChange={setStatusFilter}
@@ -871,52 +871,51 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             placeholder="Search comments..."
-            className="mt-2.5 px-3 py-1.5 rounded-lg bg-[#0B111E] border border-white/10 text-xs shrink-0 focus:outline-none focus:border-sky-400/60"
+            className="mt-2.5 h-8 px-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[12px] text-[#EDEDED] placeholder:text-[#606066] shrink-0 focus:outline-none focus:border-[rgba(237,237,237,0.28)]"
           />
 
           <div className="flex-1 overflow-y-auto space-y-2.5 my-3 pr-1">
             {filteredComments.map((c) => (
-              <div key={c.id} className="p-3 rounded-xl bg-[#0B111E] border border-white/[0.07] text-xs space-y-2">
+              <div key={c.id} className="p-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.08)] text-[12px] space-y-2">
                 <div className="flex items-center justify-between gap-1.5">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {c.timestamp_seconds != null && (
                       <button
                         onClick={() => seekTo(c.timestamp_seconds!)}
-                        className="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 font-mono-tc text-[11px] font-semibold hover:bg-sky-500/30 cursor-pointer"
+                        className="px-2 py-0.5 rounded bg-[#232325] border border-[rgba(237,237,237,0.08)] text-[#EDEDED] font-mono-tc text-[11px] font-medium hover:bg-[#2C2C30] cursor-pointer transition-colors"
                       >
                         {formatShortTime(c.timestamp_seconds)}
                         {c.end_timestamp_seconds ? `–${formatShortTime(c.end_timestamp_seconds)}` : ''}
                       </button>
                     )}
-                    <span className="font-medium text-white">{c.author_name || 'Reviewer'}</span>
-                    <span className="px-1.5 py-0.5 rounded bg-white/[0.05] text-[10px] text-slate-400">{prettyStatus(c.category)}</span>
-                    {/* Clean minimal Drawing pill (no fluff text!) */}
+                    <span className="font-medium text-[#EDEDED]">{c.author_name || 'Reviewer'}</span>
+                    <span className="px-1.5 py-0.5 rounded bg-[#19191B] border border-[rgba(237,237,237,0.06)] text-[10px] text-[#85858B]">{prettyStatus(c.category)}</span>
                     {c.annotations.length > 0 && (
                       <button
                         onClick={() => c.timestamp_seconds != null && seekTo(c.timestamp_seconds)}
-                        className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 text-[10px] inline-flex items-center gap-1 cursor-pointer"
+                        className="px-1.5 py-0.5 rounded bg-[#E5484D]/15 text-[#E5484D] text-[10px] inline-flex items-center gap-1 cursor-pointer"
                       >
-                        <Pen className="w-2.5 h-2.5" /> Drawing
+                        <Pen className="w-2.5 h-2.5" strokeWidth={1.5} /> Drawing
                       </button>
                     )}
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className={`px-1.5 py-0.5 rounded-md border text-[10px] ${statusColor(c.status)}`}>
+                    <span className={`px-1.5 py-0.5 rounded border text-[10px] ${statusColor(c.status)}`}>
                       {prettyStatus(c.status)}
                     </span>
                     {(c.author_id === user.id || isProducer) && (
                       <button
                         onClick={() => deleteComment(c.id)}
-                        className="p-1 rounded text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                        className="p-1 rounded text-[#85858B] hover:text-[#E5484D] hover:bg-[#E5484D]/10 cursor-pointer transition-colors"
                         title="Delete comment"
                       >
-                        <Trash2 className="w-3 h-3" />
+                        <Trash2 className="w-3 h-3" strokeWidth={1.5} />
                       </button>
                     )}
                   </div>
                 </div>
 
-                <div className="text-slate-200 leading-relaxed">{c.body}</div>
+                <div className="text-[#EDEDED] leading-relaxed">{c.body}</div>
 
                 <div className="flex items-center gap-1.5">
                   {canEdit && c.status === 'open' && (
@@ -925,9 +924,9 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                         await api(`/api/comments/${c.id}`, { method: 'PATCH', body: { status: 'addressed' } });
                         loadComments(selectedVersionId);
                       }}
-                      className="px-2 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-[11px] cursor-pointer"
+                      className="h-6 px-2 rounded-md btn-secondary text-[#E5A93B] text-[11px] cursor-pointer"
                     >
-                      Mark Addressed
+                      Mark addressed
                     </button>
                   )}
                   {isProducer && c.status !== 'resolved' && (
@@ -937,9 +936,9 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                         playTone('tick');
                         loadComments(selectedVersionId);
                       }}
-                      className="px-2 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                      className="h-6 px-2 rounded-md btn-secondary text-[#4CC38A] text-[11px] inline-flex items-center gap-1 cursor-pointer"
                     >
-                      <Check className="w-3 h-3" /> Resolve
+                      <Check className="w-3 h-3" strokeWidth={1.5} /> Resolve
                     </button>
                   )}
                   {isProducer && c.status === 'resolved' && (
@@ -948,19 +947,19 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                         await api(`/api/comments/${c.id}`, { method: 'PATCH', body: { status: 'reopened' } });
                         loadComments(selectedVersionId);
                       }}
-                      className="px-2 py-1 rounded-md bg-white/[0.06] text-slate-300 text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                      className="h-6 px-2 rounded-md btn-secondary text-[11px] inline-flex items-center gap-1 cursor-pointer"
                     >
-                      <RotateCcw className="w-2.5 h-2.5" /> Reopen
+                      <RotateCcw className="w-2.5 h-2.5" strokeWidth={1.5} /> Reopen
                     </button>
                   )}
                 </div>
 
                 {c.replies.length > 0 && (
-                  <div className="pl-3 border-l border-white/10 space-y-1">
+                  <div className="pl-3 border-l border-[rgba(237,237,237,0.10)] space-y-1">
                     {c.replies.map((r) => (
                       <div key={r.id} className="text-[11px]">
-                        <span className="font-medium text-slate-300">{r.author_name || 'User'}: </span>
-                        <span className="text-slate-400">{r.body}</span>
+                        <span className="font-medium text-[#EDEDED]">{r.author_name || 'User'}: </span>
+                        <span className="text-[#A1A1A6]">{r.body}</span>
                       </div>
                     ))}
                   </div>
@@ -977,18 +976,18 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                     }
                   }}
                   placeholder="Write a reply..."
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-[#080C15] border border-white/[0.07] text-[11px] focus:outline-none focus:border-sky-400/50"
+                  className="w-full h-7 px-2.5 rounded-md bg-[#0F0F10] border border-[rgba(237,237,237,0.08)] text-[11px] text-[#EDEDED] placeholder:text-[#606066] focus:outline-none focus:border-[rgba(237,237,237,0.22)]"
                 />
               </div>
             ))}
             {filteredComments.length === 0 && (
-              <div className="text-center py-8 text-xs text-slate-500">No comments on this version yet.</div>
+              <div className="text-center py-8 text-[12px] text-[#85858B]">No comments on this version yet</div>
             )}
           </div>
 
-          {/* Clean Composer with Custom Dark Dropdowns (auto-opening upward!) */}
+          {/* Comment Composer */}
           {activeVersion && (
-            <form onSubmit={submitComment} className="pt-2.5 border-t border-white/[0.07] space-y-2 shrink-0">
+            <form onSubmit={submitComment} className="pt-2.5 border-t border-[rgba(237,237,237,0.08)] space-y-2 shrink-0">
               <div className="grid grid-cols-3 gap-1.5">
                 <Select
                   value={commentType}
@@ -1033,9 +1032,9 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
               </div>
 
               {draftShapes.length > 0 && (
-                <div className="flex items-center justify-between text-[11px] text-rose-300">
-                  <span className="inline-flex items-center gap-1"><Pen className="w-3 h-3" /> Drawing ready</span>
-                  <button type="button" onClick={() => setDraftShapes([])} className="text-slate-400 hover:text-white cursor-pointer">Clear</button>
+                <div className="flex items-center justify-between text-[11px] text-[#E5484D]">
+                  <span className="inline-flex items-center gap-1"><Pen className="w-3 h-3" strokeWidth={1.5} /> Drawing ready</span>
+                  <button type="button" onClick={() => setDraftShapes([])} className="text-[#85858B] hover:text-[#EDEDED] cursor-pointer">Clear</button>
                 </div>
               )}
 
@@ -1047,10 +1046,10 @@ export function ReviewsPage({ user, initialDeliverableId, initialVersionId, onNa
                   onChange={(e) => setCommentBody(e.target.value)}
                   onFocus={() => videoRef.current?.pause()}
                   placeholder="Write feedback..."
-                  className="flex-1 px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10 text-xs resize-none focus:outline-none focus:border-sky-400/60"
+                  className="flex-1 px-3 py-2 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[12px] text-[#EDEDED] placeholder:text-[#606066] resize-none focus:outline-none focus:border-[rgba(237,237,237,0.28)]"
                 />
-                <button type="submit" className="px-3.5 rounded-lg bg-sky-400 hover:bg-sky-300 text-[#070A12] font-semibold flex items-center justify-center cursor-pointer">
-                  <Send className="w-4 h-4" />
+                <button type="submit" className="px-3.5 rounded-lg btn-primary inline-flex items-center justify-center cursor-pointer">
+                  <Send className="w-3.5 h-3.5" strokeWidth={1.5} />
                 </button>
               </div>
             </form>

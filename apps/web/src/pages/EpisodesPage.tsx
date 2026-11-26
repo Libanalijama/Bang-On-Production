@@ -90,27 +90,27 @@ export function EpisodesPage({ user, initialShowId, onNavigate }: Props) {
   const editors = team.filter((u) => u.roles.includes('editor') || u.roles.includes('producer'));
 
   return (
-    <div className="space-y-5 max-w-[1440px] mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-6 max-w-[1440px] mx-auto page-enter">
+      <div className="flex flex-wrap items-baseline justify-between gap-4">
         <div className="flex items-center gap-3">
           {activeShow && (
             <button
               onClick={() => onNavigate({ page: 'shows' })}
-              className="p-2 rounded-xl bg-white/[0.05] hover:bg-white/10 text-slate-300 cursor-pointer"
-              title="Back to Shows"
+              className="h-9 w-9 rounded-lg btn-secondary inline-flex items-center justify-center cursor-pointer"
+              title="Back to shows"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />
             </button>
           )}
           {activeShow?.logo_path && (
-            <div className="h-10 w-14 rounded-lg bg-[#0B111E] border border-white/10 p-1.5 flex items-center justify-center">
+            <div className="h-10 w-14 rounded-lg bg-[#19191B] border border-[rgba(237,237,237,0.08)] p-1.5 flex items-center justify-center">
               <img src={activeShow.logo_path} alt={activeShow.title} className="max-h-full max-w-full object-contain" />
             </div>
           )}
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="font-display text-2xl font-bold text-white">
-                {activeShow ? activeShow.title : 'All Episodes'}
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-[28px] font-medium text-[#EDEDED] tracking-[-0.02em]">
+                {activeShow ? activeShow.title : 'Episodes'}
               </h1>
               {activeShow && (
                 <button
@@ -118,15 +118,15 @@ export function EpisodesPage({ user, initialShowId, onNavigate }: Props) {
                     setShowFilter('');
                     onNavigate({ page: 'episodes' });
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/10 text-[11px] text-slate-300 cursor-pointer"
+                  className="h-7 px-2.5 rounded-md btn-secondary text-[11px] cursor-pointer"
                 >
-                  Show All Shows
+                  Show all shows
                 </button>
               )}
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-[13px] text-[#A1A1A6] mt-0.5">
               {activeShow
-                ? `Showing only episodes for ${activeShow.title}`
+                ? `Showing episodes for ${activeShow.title}`
                 : 'Select any episode to open its workspace'}
             </p>
           </div>
@@ -137,23 +137,23 @@ export function EpisodesPage({ user, initialShowId, onNavigate }: Props) {
               if (showFilter) setForm((f) => ({ ...f, show_id: showFilter }));
               setCreateOpen(true);
             }}
-            className="px-4 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-[#070A12] font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
+            className="h-9 px-4 rounded-lg btn-primary text-[13px] inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> New Episode
+            <Plus className="w-4 h-4" strokeWidth={1.5} /> New episode
           </button>
         )}
       </div>
 
-      {/* Clean Filter Bar with Custom Dark Dropdowns */}
+      {/* Filter Bar */}
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="relative flex-1 min-w-[220px] max-w-md">
-          <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-2.5" />
+          <Search className="w-3.5 h-3.5 text-[#85858B] absolute left-3 top-2.5" strokeWidth={1.5} />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && load()}
             placeholder="Search episodes..."
-            className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#0B111E] border border-white/10 text-xs focus:outline-none focus:border-sky-400/60"
+            className="w-full h-9 pl-9 pr-3 rounded-lg bg-[#19191B] border border-[rgba(237,237,237,0.10)] text-[13px] text-[#EDEDED] placeholder:text-[#606066] focus:outline-none focus:border-[rgba(237,237,237,0.28)]"
           />
         </div>
         <Select
@@ -161,7 +161,7 @@ export function EpisodesPage({ user, initialShowId, onNavigate }: Props) {
           onChange={setShowFilter}
           className="w-56"
           options={[
-            { value: '', label: 'All Shows' },
+            { value: '', label: 'All shows' },
             ...shows.map((s) => ({ value: s.id, label: s.title, dotColor: s.brand_color })),
           ]}
         />
@@ -170,7 +170,7 @@ export function EpisodesPage({ user, initialShowId, onNavigate }: Props) {
           onChange={setStatusFilter}
           className="w-44"
           options={[
-            { value: '', label: 'All Statuses' },
+            { value: '', label: 'All statuses' },
             ...[
               'footage_pending',
               'footage_received',
@@ -186,7 +186,7 @@ export function EpisodesPage({ user, initialShowId, onNavigate }: Props) {
         />
       </div>
 
-      {/* Clean, Spacious Episode Cards */}
+      {/* Episode Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {episodes.map((ep) => {
           const prog = ep.progress as { percent: number };
@@ -198,53 +198,53 @@ export function EpisodesPage({ user, initialShowId, onNavigate }: Props) {
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2.5">
-                  <span className="inline-flex items-center gap-2 text-xs font-mono-tc font-semibold text-slate-300">
-                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: ep.brand_color as string }} />
+                  <span className="inline-flex items-center gap-2 text-[12px] font-mono-tc font-medium text-[#A1A1A6]">
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: ep.brand_color as string }} />
                     {ep.code as string}
                   </span>
                   <span className={`px-2 py-0.5 rounded-md border text-[11px] font-medium ${statusColor(ep.status as string)}`}>
                     {prettyStatus(ep.status as string)}
                   </span>
                 </div>
-                <h3 className="font-display font-semibold text-base text-white leading-snug">{ep.title as string}</h3>
-                <div className="text-xs text-slate-400 mt-1">{ep.show_title as string}</div>
+                <h3 className="font-medium text-[15px] text-[#EDEDED] leading-snug">{ep.title as string}</h3>
+                <div className="text-[12px] text-[#85858B] mt-1">{ep.show_title as string}</div>
               </div>
 
-              <div className="space-y-2.5">
-                <div className="h-1.5 rounded-full bg-slate-800/90 overflow-hidden">
-                  <div className="h-full rounded-full transition-all duration-500" style={{ width: `${prog.percent}%`, backgroundColor: ep.brand_color as string }} />
+              <div className="space-y-2">
+                <div className="h-1 rounded-full bg-[#232325] overflow-hidden">
+                  <div className="h-full rounded-full transition-[width] duration-300" style={{ width: `${prog.percent}%`, backgroundColor: ep.brand_color as string }} />
                 </div>
-                <div className="flex items-center justify-between text-xs text-slate-400">
+                <div className="flex items-center justify-between text-[12px] text-[#85858B]">
                   <span>{(ep.editor_name as string) || 'Unassigned'}</span>
-                  <span className="font-mono-tc text-slate-300">{prog.percent}%</span>
+                  <span className="font-mono-tc text-[#A1A1A6]">{prog.percent}%</span>
                 </div>
               </div>
             </button>
           );
         })}
         {episodes.length === 0 && (
-          <div className="md:col-span-3 hud-card p-12 text-center text-sm text-slate-400">
-            <Clapperboard className="w-8 h-8 mx-auto mb-2 text-slate-600" />
-            No episodes found. Click <strong>New Episode</strong> to start one.
+          <div className="md:col-span-3 hud-card p-12 text-center text-[13px] text-[#85858B]">
+            <Clapperboard className="w-7 h-7 mx-auto mb-2 text-[#606066]" strokeWidth={1.5} />
+            No episodes found. Click <span className="text-[#EDEDED] font-medium">New episode</span> to start one.
           </div>
         )}
       </div>
 
-      {/* Clean New Episode Modal */}
+      {/* New Episode Modal */}
       {createOpen && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <form onSubmit={handleCreate} className="w-full max-w-lg rounded-2xl bg-[#0F172A] border border-white/12 p-6 space-y-4 dropdown-pop">
+          <form onSubmit={handleCreate} className="w-full max-w-lg rounded-xl bg-[#19191B] border border-[rgba(237,237,237,0.12)] p-6 space-y-4 dropdown-pop">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold text-white">New Episode</h2>
-              <button type="button" onClick={() => setCreateOpen(false)} className="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer">
-                <X className="w-4 h-4" />
+              <h2 className="text-[17px] font-medium text-[#EDEDED]">New episode</h2>
+              <button type="button" onClick={() => setCreateOpen(false)} className="p-1.5 rounded-lg text-[#85858B] hover:text-[#EDEDED] cursor-pointer">
+                <X className="w-4 h-4" strokeWidth={1.5} />
               </button>
             </div>
 
-            <div className="space-y-3 text-xs">
+            <div className="space-y-3 text-[12px]">
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-2">
-                  <label className="block text-slate-400 mb-1">Show</label>
+                  <label className="block text-[#A1A1A6] mb-1.5">Show</label>
                   <Select
                     value={form.show_id}
                     onChange={(v) => setForm({ ...form, show_id: v })}
@@ -253,32 +253,32 @@ export function EpisodesPage({ user, initialShowId, onNavigate }: Props) {
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-400 mb-1">Episode #</label>
+                  <label className="block text-[#A1A1A6] mb-1.5">Episode #</label>
                   <input
                     type="number"
                     min={1}
                     required
                     value={form.episode_number}
                     onChange={(e) => setForm({ ...form, episode_number: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10"
+                    className="w-full h-9 px-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[13px] text-[#EDEDED] font-mono-tc"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-slate-400 mb-1">Episode Title</label>
+                <label className="block text-[#A1A1A6] mb-1.5">Episode title</label>
                 <input
                   required
                   value={form.title}
                   onChange={(e) => setForm({ ...form, title: e.target.value })}
                   placeholder="e.g. Premier League Legends & Wild Misses"
-                  className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10"
+                  className="w-full h-9 px-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[13px] text-[#EDEDED] placeholder:text-[#606066]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-400 mb-1">Assign Editor</label>
+                  <label className="block text-[#A1A1A6] mb-1.5">Assign editor</label>
                   <Select
                     value={form.assigned_editor_id}
                     onChange={(v) => setForm({ ...form, assigned_editor_id: v })}
@@ -287,36 +287,36 @@ export function EpisodesPage({ user, initialShowId, onNavigate }: Props) {
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-400 mb-1">Deadline</label>
+                  <label className="block text-[#A1A1A6] mb-1.5">Deadline</label>
                   <input
                     type="date"
                     value={form.edit_deadline}
                     onChange={(e) => setForm({ ...form, edit_deadline: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10"
+                    className="w-full h-9 px-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[13px] text-[#EDEDED]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-slate-400 mb-1">Editing Brief</label>
+                <label className="block text-[#A1A1A6] mb-1.5">Editing brief</label>
                 <textarea
                   rows={3}
                   value={form.editing_instructions}
                   onChange={(e) => setForm({ ...form, editing_instructions: e.target.value })}
                   placeholder="Notes for the editor..."
-                  className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10"
+                  className="w-full px-3 py-2 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[13px] text-[#EDEDED] placeholder:text-[#606066]"
                 />
               </div>
             </div>
 
-            {error && <div className="text-xs text-rose-400">{error}</div>}
+            {error && <div className="text-[12px] text-[#E5484D]">{error}</div>}
 
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setCreateOpen(false)} className="px-4 py-2 rounded-lg bg-white/[0.06] text-xs text-slate-300 cursor-pointer">
+              <button type="button" onClick={() => setCreateOpen(false)} className="h-9 px-4 rounded-lg btn-secondary text-[13px] cursor-pointer">
                 Cancel
               </button>
-              <button type="submit" className="px-4 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 text-[#070A12] font-semibold text-xs cursor-pointer">
-                Create Episode
+              <button type="submit" className="h-9 px-4 rounded-lg btn-primary text-[13px] cursor-pointer">
+                Create episode
               </button>
             </div>
           </form>

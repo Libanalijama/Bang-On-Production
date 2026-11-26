@@ -14,7 +14,7 @@ import {
   LogOut,
   Scissors,
   Settings,
-  Sparkles,
+  SlidersHorizontal,
   Trophy,
   Tv,
   Users,
@@ -78,7 +78,7 @@ function parseLinkToRoute(link: string | null): RouteState | null {
 
 const NAV_GROUPS: Array<{
   title: string;
-  items: Array<{ id: NavPage; label: string; icon: React.ComponentType<{ className?: string }>; roles: RoleCode[] }>;
+  items: Array<{ id: NavPage; label: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; roles: RoleCode[] }>;
 }> = [
   {
     title: 'Overview',
@@ -86,16 +86,16 @@ const NAV_GROUPS: Array<{
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'producer', 'camera_crew', 'editor', 'reviewer', 'publisher'] },
       { id: 'shows', label: 'Shows', icon: Tv, roles: ['admin', 'producer'] },
       { id: 'episodes', label: 'Episodes', icon: Clapperboard, roles: ['admin', 'producer', 'camera_crew', 'publisher'] },
-      { id: 'tasks', label: 'My Tasks', icon: CheckSquare, roles: ['admin', 'producer', 'camera_crew', 'editor'] },
+      { id: 'tasks', label: 'My tasks', icon: CheckSquare, roles: ['admin', 'producer', 'camera_crew', 'editor'] },
     ],
   },
   {
-    title: 'Post-Production',
+    title: 'Post-production',
     items: [
-      { id: 'media', label: 'Media Library', icon: HardDrive, roles: ['admin', 'producer', 'camera_crew'] },
+      { id: 'media', label: 'Media library', icon: HardDrive, roles: ['admin', 'producer', 'camera_crew'] },
       { id: 'editing', label: 'Editing', icon: Film, roles: ['admin', 'producer', 'editor'] },
       { id: 'reviews', label: 'Reviews', icon: Video, roles: ['admin', 'producer', 'editor', 'reviewer'] },
-      { id: 'short-form', label: 'Clip Factory', icon: Scissors, roles: ['admin', 'producer', 'editor', 'reviewer', 'publisher'] },
+      { id: 'short-form', label: 'Clip factory', icon: Scissors, roles: ['admin', 'producer', 'editor', 'reviewer', 'publisher'] },
     ],
   },
   {
@@ -146,22 +146,23 @@ export function AppShell({
   })).filter((g) => g.items.length > 0);
 
   return (
-    <div className={`min-h-screen flex bg-[#080C15] text-slate-100 ${animationsEnabled ? '' : 'reduced-motion'}`}>
-      {/* Clean Grouped Left Navigation */}
-      <aside className="w-56 shrink-0 bg-[#0B111E] border-r border-white/[0.06] flex flex-col select-none">
-        <div
+    <div className={`min-h-screen flex bg-[#141415] text-[#EDEDED] ${animationsEnabled ? '' : 'reduced-motion'}`}>
+      {/* Quiet Graphite Left Rail (256px) */}
+      <aside className="w-64 shrink-0 bg-[#0F0F10] border-r border-white/[0.08] flex flex-col select-none">
+        <button
+          type="button"
           onClick={() => onNavigate({ page: 'dashboard' })}
-          className="h-14 px-4 flex items-center gap-2.5 border-b border-white/[0.06] cursor-pointer hover:bg-white/[0.02]"
+          className="h-14 px-5 flex items-center gap-3 border-b border-white/[0.08] cursor-pointer hover:bg-white/[0.02] transition-colors text-left"
         >
-          <img src="/brand/bang-on-logo-dark.png" alt="Bang On" className="h-5 w-auto object-contain" />
-          <span className="h-4 w-px bg-white/15" />
-          <span className="font-display text-xs font-semibold text-slate-300 tracking-wide uppercase">Studio</span>
-        </div>
+          <img src="/brand/bang-on-logo-dark.png" alt="Bang On" className="h-[18px] w-auto object-contain" />
+          <span className="h-3.5 w-px bg-white/[0.12]" />
+          <span className="text-[13px] font-medium text-[#A1A1A6]">Studio</span>
+        </button>
 
-        <nav className="flex-1 overflow-y-auto py-4 px-2.5 space-y-5">
-          {visibleGroups.map((group) => (
-            <div key={group.title}>
-              <div className="px-2.5 mb-1.5 text-[11px] font-medium text-slate-500">{group.title}</div>
+        <nav className="flex-1 overflow-y-auto px-3 py-4">
+          {visibleGroups.map((group, gi) => (
+            <div key={group.title} className={gi === 0 ? '' : 'mt-6'}>
+              <div className="px-3 mb-2 text-[12px] font-normal text-[#85858B]">{group.title}</div>
               <div className="space-y-0.5">
                 {group.items.map((item) => {
                   const Icon = item.icon;
@@ -169,15 +170,19 @@ export function AppShell({
                   return (
                     <button
                       key={item.id}
+                      type="button"
                       data-tour={`nav-${item.id}`}
                       onClick={() => onNavigate({ page: item.id })}
-                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition cursor-pointer ${
+                      className={`w-full h-9 flex items-center gap-2.5 px-3 rounded-[8px] text-[14px] transition-colors cursor-pointer ${
                         active
-                          ? 'bg-sky-500/15 text-sky-300'
-                          : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.04]'
+                          ? 'nav-active font-medium text-[#EDEDED]'
+                          : 'font-normal text-[#A1A1A6] hover:text-[#EDEDED] hover:bg-white/[0.04] border border-transparent'
                       }`}
                     >
-                      <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-sky-400' : 'text-slate-500'}`} />
+                      <Icon
+                        className={`w-4 h-4 shrink-0 ${active ? 'text-[#EDEDED]' : 'text-[#85858B]'}`}
+                        strokeWidth={1.5}
+                      />
                       <span className="truncate">{item.label}</span>
                     </button>
                   );
@@ -187,28 +192,20 @@ export function AppShell({
           ))}
         </nav>
 
-        <div className="p-3 border-t border-white/[0.06]">
-          <div className="flex items-center gap-2.5 mb-2.5 px-1">
-            <div
-              className="w-8 h-8 rounded-full flex items-center justify-center font-display font-bold text-xs text-[#070A12] shrink-0"
-              style={{ backgroundColor: user.avatar_color }}
-            >
+        {/* Quiet Account Footer */}
+        <div className="p-3 border-t border-white/[0.08] space-y-2">
+          <div className="flex items-center gap-2.5 px-2 py-1">
+            <div className="w-8 h-8 rounded-[8px] bg-[#232325] border border-white/[0.08] flex items-center justify-center font-mono-tc text-[11px] font-medium text-[#EDEDED] shrink-0">
               {user.name.slice(0, 2).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-semibold text-white truncate">{user.name}</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[13px] font-medium text-[#EDEDED] truncate">{user.name}</span>
                 {userLevel && (
-                  <span
-                    className="px-1.5 py-0.2 rounded font-mono-tc text-[9px] font-bold shrink-0"
-                    style={{ backgroundColor: `${userLevel.accentColor}22`, color: userLevel.accentColor }}
-                    title={userLevel.rankTitle}
-                  >
-                    LVL {userLevel.level}
-                  </span>
+                  <span className="font-mono-tc text-[11px] text-[#85858B] shrink-0">Lv. {userLevel.level}</span>
                 )}
               </div>
-              <div className="text-[11px] text-slate-400 truncate capitalize">
+              <div className="text-[12px] text-[#85858B] truncate">
                 {userLevel?.rankTitle || (
                   <>
                     {user.roles[0]?.replace('_', ' ')}
@@ -219,118 +216,125 @@ export function AppShell({
             </div>
           </div>
           <button
+            type="button"
             onClick={onLogout}
-            className="w-full py-1.5 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 text-xs flex items-center justify-center gap-1.5 cursor-pointer transition"
+            className="w-full h-8 px-3 rounded-[8px] text-[#A1A1A6] hover:text-[#EDEDED] hover:bg-white/[0.05] text-[13px] flex items-center gap-2.5 cursor-pointer transition-colors"
           >
-            <LogOut className="w-3.5 h-3.5" /> Sign Out
+            <LogOut className="w-4 h-4 text-[#85858B]" strokeWidth={1.5} />
+            <span>Sign out</span>
           </button>
         </div>
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-14 shrink-0 bg-[#0B111E]/90 backdrop-blur border-b border-white/[0.06] px-5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 min-w-0">
-            {/* Global Back / Forward History Navigation */}
-            <div className="flex items-center gap-1 shrink-0">
+      <div className="flex-1 flex flex-col min-w-0 bg-[#141415]">
+        <header className="h-14 shrink-0 bg-[#141415]/95 backdrop-blur border-b border-white/[0.08] px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            {/* Global Back / Forward History Controls */}
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 disabled={!canGoBack}
                 onClick={onGoBack}
                 title={canGoBack ? `Back to ${backLabel}` : 'No previous page'}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition ${
+                className={`h-8 px-2.5 rounded-[8px] text-[13px] inline-flex items-center gap-1.5 transition-colors ${
                   canGoBack
-                    ? 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-100 border border-white/[0.08] cursor-pointer'
-                    : 'bg-white/[0.02] text-slate-600 border border-white/[0.04] cursor-not-allowed'
+                    ? 'btn-secondary text-[#EDEDED] cursor-pointer'
+                    : 'bg-transparent text-[#85858B]/50 border border-white/[0.05] cursor-not-allowed'
                 }`}
               >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>{canGoBack ? `Back${backLabel ? ` · ${backLabel}` : ''}` : 'Back'}</span>
+                <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />
+                <span>{canGoBack && backLabel ? backLabel : 'Back'}</span>
               </button>
               {canGoForward && (
                 <button
                   type="button"
                   onClick={onGoForward}
                   title="Forward"
-                  className="p-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 border border-white/[0.08] cursor-pointer transition"
+                  className="h-8 w-8 rounded-[8px] btn-secondary inline-flex items-center justify-center cursor-pointer"
                 >
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
                 </button>
               )}
             </div>
 
-            <span className="h-4 w-px bg-white/10 hidden sm:block" />
+            <span className="h-4 w-px bg-white/[0.08] hidden sm:block" />
 
-            <div className="hidden sm:flex items-center gap-2 text-xs text-slate-400 truncate">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-              <span className="text-slate-500">Bang On Studio</span>
-              <span className="text-slate-600">/</span>
-              <span className="text-slate-200 font-medium truncate">{currentLabel}</span>
+            {/* Signature Bang On Broadcast Tally + Quiet Breadcrumb */}
+            <div className="hidden sm:flex items-center gap-2 text-[13px] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#E5484D] shrink-0" title="Studio live" />
+              <span className="text-[#85858B]">Bang On Studio</span>
+              <span className="text-[#85858B]/50">/</span>
+              <span className="text-[#EDEDED] font-medium truncate">{currentLabel}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* Quiet Monochrome Utility Chrome */}
+          <div className="flex items-center gap-1.5">
             <button
+              type="button"
               data-tour="topbar-tour"
               onClick={onStartTour}
-              className="px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] flex items-center gap-1.5 cursor-pointer transition"
-              title="Open Interactive Walkthrough"
+              className="h-8 px-2.5 rounded-[8px] text-[13px] text-[#A1A1A6] hover:text-[#EDEDED] hover:bg-white/[0.05] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              title="Open walkthrough"
             >
-              <HelpCircle className="w-3.5 h-3.5 text-sky-400" />
+              <HelpCircle className="w-4 h-4 text-[#85858B]" strokeWidth={1.5} />
               <span>Tour</span>
             </button>
 
             <button
+              type="button"
               onClick={onToggleAnimations}
-              title={animationsEnabled ? 'Animations On' : 'Reduced Motion'}
-              className={`p-2 rounded-lg text-xs transition cursor-pointer ${
-                animationsEnabled ? 'bg-white/[0.05] text-sky-300' : 'text-slate-500 hover:text-slate-300'
+              title={animationsEnabled ? 'Motion on' : 'Reduced motion'}
+              className={`h-8 w-8 rounded-[8px] inline-flex items-center justify-center transition-colors cursor-pointer ${
+                animationsEnabled ? 'text-[#A1A1A6] hover:text-[#EDEDED] hover:bg-white/[0.05]' : 'text-[#85858B]/50 hover:text-[#A1A1A6]'
               }`}
             >
-              <Sparkles className="w-3.5 h-3.5" />
+              <SlidersHorizontal className="w-4 h-4" strokeWidth={1.5} />
             </button>
 
             <button
+              type="button"
               onClick={onToggleSound}
-              title={soundEnabled ? 'Sound Effects On' : 'Sound Effects Off'}
-              className={`p-2 rounded-lg text-xs transition cursor-pointer ${
-                soundEnabled ? 'bg-emerald-500/15 text-emerald-300' : 'text-slate-500 hover:text-slate-300'
+              title={soundEnabled ? 'Sound effects on' : 'Sound effects off'}
+              className={`h-8 w-8 rounded-[8px] inline-flex items-center justify-center transition-colors cursor-pointer ${
+                soundEnabled ? 'text-[#EDEDED] bg-[#232325]' : 'text-[#85858B] hover:text-[#EDEDED] hover:bg-white/[0.05]'
               }`}
             >
-              {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+              {soundEnabled ? <Volume2 className="w-4 h-4" strokeWidth={1.5} /> : <VolumeX className="w-4 h-4" strokeWidth={1.5} />}
             </button>
 
             <div className="relative">
               <button
+                type="button"
                 onClick={() => setNotifOpen((o) => !o)}
-                className="relative p-2 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 cursor-pointer transition"
+                className="h-8 px-2 rounded-[8px] hover:bg-white/[0.05] text-[#A1A1A6] hover:text-[#EDEDED] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 title="Notifications"
               >
-                <Bell className="w-4 h-4" />
+                <Bell className="w-4 h-4" strokeWidth={1.5} />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 px-1 min-w-[16px] h-[16px] rounded-full bg-rose-500 text-[10px] font-bold text-white flex items-center justify-center">
-                    {unreadCount}
-                  </span>
+                  <span className="font-mono-tc text-[11px] text-[#E5484D] font-medium">{unreadCount}</span>
                 )}
               </button>
               {notifOpen && (
-                <div className="dropdown-pop absolute right-0 mt-2 w-80 max-h-[380px] overflow-y-auto rounded-xl bg-[#0F172A] border border-white/12 shadow-2xl z-50 p-3">
-                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/[0.07]">
-                    <span className="text-xs font-semibold text-white">Notifications</span>
+                <div className="dropdown-pop absolute right-0 mt-2 w-80 max-h-[380px] overflow-y-auto rounded-[12px] bg-[#19191B] border border-white/[0.10] shadow-2xl shadow-black/60 z-50 p-3">
+                  <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-white/[0.08]">
+                    <span className="text-[13px] font-medium text-[#EDEDED]">Notifications</span>
                     <button
+                      type="button"
                       onClick={() => {
                         onMarkAllRead();
                         setNotifOpen(false);
                       }}
-                      className="text-[11px] text-sky-400 hover:underline cursor-pointer"
+                      className="text-[12px] text-[#A1A1A6] hover:text-[#EDEDED] cursor-pointer transition-colors"
                     >
                       Mark all read
                     </button>
                   </div>
                   {notifications.length === 0 ? (
-                    <div className="text-xs text-slate-500 py-6 text-center">You're all caught up.</div>
+                    <div className="text-[13px] text-[#85858B] py-8 text-center">All caught up</div>
                   ) : (
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       {notifications.map((n) => {
                         const target = parseLinkToRoute(n.link_path);
                         return (
@@ -341,14 +345,12 @@ export function AppShell({
                               if (target) onNavigate(target);
                               setNotifOpen(false);
                             }}
-                            className={`w-full text-left p-2.5 rounded-lg text-xs transition ${
-                              target ? 'cursor-pointer hover:bg-sky-500/15' : ''
-                            } ${
-                              n.is_read ? 'bg-white/[0.02] text-slate-400' : 'bg-sky-500/10 text-slate-100'
-                            }`}
+                            className={`w-full text-left p-2.5 rounded-[8px] text-[13px] transition-colors ${
+                              target ? 'cursor-pointer hover:bg-[#232325]' : ''
+                            } ${n.is_read ? 'text-[#85858B]' : 'bg-[#232325]/60 text-[#EDEDED]'}`}
                           >
-                            <div className="font-medium text-white">{n.title}</div>
-                            <div className="text-slate-400 mt-0.5">{n.body}</div>
+                            <div className="font-medium text-[#EDEDED]">{n.title}</div>
+                            <div className="text-[12px] text-[#A1A1A6] mt-0.5">{n.body}</div>
                           </button>
                         );
                       })}
@@ -361,24 +363,28 @@ export function AppShell({
         </header>
 
         {milestoneBanner && !isCinemaMode && (
-          <div className="mx-6 mt-4 p-3.5 rounded-xl bg-gradient-to-r from-amber-500/15 via-sky-500/10 to-emerald-500/15 border border-amber-400/30 flex items-center justify-between gap-4">
+          <div className="mx-6 mt-4 p-4 rounded-[12px] bg-[#19191B] border border-white/[0.10] flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-amber-400/20 flex items-center justify-center text-amber-300">
-                <Trophy className="w-5 h-5" />
+              <div className="w-9 h-9 rounded-[8px] bg-[#232325] border border-white/[0.08] flex items-center justify-center text-[#4CC38A]">
+                <Trophy className="w-4 h-4" strokeWidth={1.5} />
               </div>
               <div>
-                <div className="text-[11px] font-medium text-amber-300">Milestone Unlocked</div>
-                <div className="font-display font-bold text-sm text-white">{milestoneBanner.title}</div>
-                <div className="text-xs text-slate-300">{milestoneBanner.description}</div>
+                <div className="text-[12px] text-[#4CC38A]">Milestone unlocked</div>
+                <div className="font-medium text-[14px] text-[#EDEDED]">{milestoneBanner.title}</div>
+                <div className="text-[12px] text-[#A1A1A6]">{milestoneBanner.description}</div>
               </div>
             </div>
-            <button onClick={onDismissMilestone} className="px-3 py-1.5 rounded-lg text-xs bg-white/10 hover:bg-white/15 text-slate-200 cursor-pointer">
+            <button
+              type="button"
+              onClick={onDismissMilestone}
+              className="h-8 px-3 btn-secondary text-[12px] cursor-pointer"
+            >
               Dismiss
             </button>
           </div>
         )}
 
-        <main className={`flex-1 overflow-y-auto ${isCinemaMode ? 'p-4 bg-[#070A12]' : 'p-6'}`}>
+        <main className={`flex-1 overflow-y-auto ${isCinemaMode ? 'p-4 bg-[#0F0F10]' : 'p-6 lg:p-8'}`}>
           {children}
         </main>
       </div>

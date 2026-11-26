@@ -153,50 +153,50 @@ export function PublishingPage({ user }: { user: AuthUser }) {
   }
 
   return (
-    <div className="space-y-5 max-w-[1400px] mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-6 max-w-[1400px] mx-auto page-enter">
+      <div className="flex flex-wrap items-baseline justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-white">Publishing</h1>
-          <p className="text-xs text-slate-400 mt-0.5">Schedule and publish approved episodes and clips</p>
+          <h1 className="text-[28px] font-medium text-[#EDEDED] tracking-[-0.02em]">Publishing</h1>
+          <p className="text-[13px] text-[#A1A1A6] mt-1">Schedule and publish approved episodes and clips</p>
         </div>
         <div className="flex items-center gap-2">
           {isProducer && (
             <button
               onClick={() => setConnectOpen(true)}
-              className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs text-slate-200 font-medium flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-3.5 rounded-lg btn-secondary text-[13px] inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Link2 className="w-3.5 h-3.5 text-sky-400" /> Connect Channels
+              <Link2 className="w-4 h-4 text-[#85858B]" strokeWidth={1.5} /> Connect channels
             </button>
           )}
           {canPublish && (
             <button
               onClick={() => setScheduleOpen(true)}
-              className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#070A12] font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-4 rounded-lg btn-primary text-[13px] inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Plus className="w-4 h-4" /> Schedule Release
+              <Plus className="w-4 h-4" strokeWidth={1.5} /> Schedule release
             </button>
           )}
         </div>
       </div>
 
       {msg && (
-        <div className="px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-200 flex items-center justify-between gap-3">
+        <div className="px-4 py-2.5 rounded-lg bg-[#4CC38A]/10 border border-[#4CC38A]/25 text-[12px] text-[#EDEDED] flex items-center justify-between gap-3">
           <span>{msg}</span>
-          <button onClick={() => setMsg('')} className="text-emerald-300/80 hover:text-white cursor-pointer p-0.5" title="Dismiss">
-            <X className="w-3.5 h-3.5" />
+          <button onClick={() => setMsg('')} className="text-[#85858B] hover:text-[#EDEDED] cursor-pointer p-0.5" title="Dismiss">
+            <X className="w-3.5 h-3.5" strokeWidth={1.5} />
           </button>
         </div>
       )}
       {err && (
-        <div className="px-4 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-200 flex items-center justify-between gap-3">
+        <div className="px-4 py-2.5 rounded-lg bg-[#E5484D]/10 border border-[#E5484D]/25 text-[12px] text-[#E5484D] flex items-center justify-between gap-3">
           <span>{err}</span>
-          <button onClick={() => setErr('')} className="text-rose-300/80 hover:text-white cursor-pointer p-0.5" title="Dismiss">
-            <X className="w-3.5 h-3.5" />
+          <button onClick={() => setErr('')} className="text-[#E5484D]/80 hover:text-[#E5484D] cursor-pointer p-0.5" title="Dismiss">
+            <X className="w-3.5 h-3.5" strokeWidth={1.5} />
           </button>
         </div>
       )}
 
-      {/* Scheduled & Published Releases with Undo/Delete */}
+      {/* Scheduled & Published Releases */}
       <div className="space-y-3">
         {items.map((it) => {
           const isYt = it.platform === 'youtube' || it.platform === 'youtube_shorts';
@@ -205,24 +205,26 @@ export function PublishingPage({ user }: { user: AuthUser }) {
             <div
               key={it.id as string}
               className="hud-card p-4 flex flex-wrap items-center justify-between gap-4"
-              style={{ borderLeftColor: it.brand_color as string, borderLeftWidth: '3px' }}
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono-tc text-xs font-semibold text-slate-300">{it.episode_code as string}</span>
-                  <span className="px-2 py-0.5 rounded-md bg-white/[0.06] text-[11px] text-slate-300">{prettyStatus(it.platform as string)}</span>
-                  <span className="text-sm font-semibold text-white">{it.title as string}</span>
+                  <span className="inline-flex items-center gap-1.5 font-mono-tc text-[12px] font-medium text-[#A1A1A6]">
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: it.brand_color as string }} />
+                    {it.episode_code as string}
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-[#232325] border border-[rgba(237,237,237,0.08)] text-[11px] text-[#A1A1A6]">{prettyStatus(it.platform as string)}</span>
+                  <span className="text-[14px] font-medium text-[#EDEDED]">{it.title as string}</span>
                   <span className={`px-2 py-0.5 rounded-md border text-[11px] ${statusColor(it.status as string)}`}>
                     {prettyStatus(it.status as string)}
                   </span>
                 </div>
-                <div className="text-xs text-slate-400 mt-1">
+                <div className="text-[12px] text-[#85858B] mt-1">
                   {it.account_name as string} · V{it.version_number as number} · {new Date(it.scheduled_for as string).toLocaleString()}
                 </div>
-                {Boolean(it.last_error) && <div className="text-xs text-rose-300 mt-1">{String(it.last_error)}</div>}
+                {Boolean(it.last_error) && <div className="text-[12px] text-[#E5484D] mt-1">{String(it.last_error)}</div>}
                 {Boolean(it.published_url) && (
-                  <a href={it.published_url as string} target="_blank" rel="noreferrer" className="text-xs text-sky-400 hover:underline inline-flex items-center gap-1 mt-1">
-                    {it.published_url as string} <ExternalLink className="w-3 h-3" />
+                  <a href={it.published_url as string} target="_blank" rel="noreferrer" className="text-[12px] text-[#A1A1A6] hover:text-[#EDEDED] hover:underline inline-flex items-center gap-1 mt-1">
+                    {it.published_url as string} <ExternalLink className="w-3 h-3" strokeWidth={1.5} />
                   </a>
                 )}
               </div>
@@ -235,33 +237,33 @@ export function PublishingPage({ user }: { user: AuthUser }) {
                         await api(`/api/publishing/${it.id}/retry`, { method: 'POST' });
                         load();
                       }}
-                      className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 text-xs flex items-center gap-1 cursor-pointer"
+                      className="h-8 px-3 rounded-lg btn-secondary text-[#E5A93B] text-[12px] inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      <RotateCw className="w-3.5 h-3.5" /> Retry
+                      <RotateCw className="w-3.5 h-3.5" strokeWidth={1.5} /> Retry
                     </button>
                   )}
                   {it.status !== 'published' && isYt && isConnected && (
                     <button
                       onClick={() => uploadDirectToYouTube(it.id as string)}
-                      className="px-3 py-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 text-[#070A12] font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
+                      className="h-8 px-3 rounded-lg btn-primary text-[12px] inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      <UploadCloud className="w-3.5 h-3.5" /> Upload to YouTube
+                      <UploadCloud className="w-3.5 h-3.5" strokeWidth={1.5} /> Upload to YouTube
                     </button>
                   )}
                   {it.status !== 'published' && (
                     <button
                       onClick={() => confirmManualPublish(it.id as string)}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-[#070A12] font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
+                      className="h-8 px-3 rounded-lg btn-secondary text-[#4CC38A] text-[12px] inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Confirm Live URL
+                      <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.5} /> Confirm live URL
                     </button>
                   )}
                   <button
                     onClick={() => undoPublication(it.id as string, it.title as string)}
-                    className="p-2 rounded-lg bg-white/[0.04] hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 cursor-pointer"
+                    className="h-8 w-8 rounded-lg btn-secondary inline-flex items-center justify-center text-[#85858B] hover:text-[#E5484D] cursor-pointer"
                     title="Undo / Delete"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                   </button>
                 </div>
               )}
@@ -270,9 +272,9 @@ export function PublishingPage({ user }: { user: AuthUser }) {
         })}
 
         {items.length === 0 && (
-          <div className="hud-card p-12 text-center text-xs text-slate-400">
-            <Calendar className="w-8 h-8 mx-auto mb-2 text-slate-600" />
-            Nothing scheduled yet. Approve a video or clip, then click <strong>Schedule Release</strong>.
+          <div className="hud-card p-12 text-center text-[13px] text-[#85858B]">
+            <Calendar className="w-7 h-7 mx-auto mb-2 text-[#606066]" strokeWidth={1.5} />
+            Nothing scheduled yet. Approve a video or clip, then click <span className="text-[#EDEDED] font-medium">Schedule release</span>.
           </div>
         )}
       </div>
@@ -280,18 +282,18 @@ export function PublishingPage({ user }: { user: AuthUser }) {
       {/* Schedule Release Modal */}
       {scheduleOpen && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <form onSubmit={schedulePost} className="w-full max-w-lg rounded-2xl bg-[#0F172A] border border-white/12 p-6 space-y-4 dropdown-pop text-xs">
+          <form onSubmit={schedulePost} className="w-full max-w-lg rounded-xl bg-[#19191B] border border-[rgba(237,237,237,0.12)] p-6 space-y-4 dropdown-pop text-[12px]">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold text-white">Schedule Approved Cut</h2>
-              <button type="button" onClick={() => setScheduleOpen(false)} className="p-1 text-slate-400 hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
+              <h2 className="text-[17px] font-medium text-[#EDEDED]">Schedule approved cut</h2>
+              <button type="button" onClick={() => setScheduleOpen(false)} className="p-1 text-[#85858B] hover:text-[#EDEDED] cursor-pointer"><X className="w-4 h-4" strokeWidth={1.5} /></button>
             </div>
 
             {ready.length === 0 ? (
-              <div className="py-4 text-amber-300">Approve a video in Reviews or a clip in Clip Factory before scheduling.</div>
+              <div className="py-4 text-[#E5A93B]">Approve a video in Reviews or a clip in Clip factory before scheduling.</div>
             ) : (
               <div className="space-y-3">
                 <div>
-                  <label className="block text-slate-400 mb-1">Approved Video</label>
+                  <label className="block text-[#A1A1A6] mb-1.5">Approved video</label>
                   <Select
                     value={form.deliverable_id}
                     onChange={(val) => {
@@ -316,7 +318,7 @@ export function PublishingPage({ user }: { user: AuthUser }) {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-slate-400 mb-1">Channel</label>
+                    <label className="block text-[#A1A1A6] mb-1.5">Channel</label>
                     <Select
                       value={form.publishing_account_id}
                       onChange={(val) => {
@@ -336,28 +338,28 @@ export function PublishingPage({ user }: { user: AuthUser }) {
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-400 mb-1">Date & Time</label>
+                    <label className="block text-[#A1A1A6] mb-1.5">Date & time</label>
                     <input
                       type="datetime-local"
                       value={form.scheduled_for}
                       onChange={(e) => setForm({ ...form, scheduled_for: e.target.value })}
-                      className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10"
+                      className="w-full h-9 px-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[13px] text-[#EDEDED]"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-slate-400 mb-1">Post Title</label>
-                  <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#0B111E] border border-white/10" />
+                  <label className="block text-[#A1A1A6] mb-1.5">Post title</label>
+                  <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="w-full h-9 px-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[13px] text-[#EDEDED]" />
                 </div>
                 <div>
-                  <label className="block text-slate-400 mb-1">Description / Caption</label>
-                  <textarea rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-[#0B111E] border border-white/10" />
+                  <label className="block text-[#A1A1A6] mb-1.5">Description / caption</label>
+                  <textarea rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="w-full px-3 py-2 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[13px] text-[#EDEDED]" />
                 </div>
 
                 <div className="flex justify-end gap-2 pt-2">
-                  <button type="button" onClick={() => setScheduleOpen(false)} className="px-4 py-2 rounded-lg bg-white/[0.06] cursor-pointer">Cancel</button>
-                  <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-400 text-[#070A12] font-semibold cursor-pointer">Schedule</button>
+                  <button type="button" onClick={() => setScheduleOpen(false)} className="h-9 px-4 rounded-lg btn-secondary text-[13px] cursor-pointer">Cancel</button>
+                  <button type="submit" className="h-9 px-4 rounded-lg btn-primary text-[13px] cursor-pointer">Schedule</button>
                 </div>
               </div>
             )}
@@ -365,7 +367,7 @@ export function PublishingPage({ user }: { user: AuthUser }) {
         </div>
       )}
 
-      {/* Simplified Connect Social Channels Modal (Clean 1-Click Cards + Collapsible Admin Developer Setup) */}
+      {/* Connect Social Channels Modal */}
       {connectOpen && (() => {
         const ytConnected = accounts.some((a) => (a.platform === 'youtube' || a.platform === 'youtube_shorts') && a.auth_mode === 'oauth_connected');
         const igConnected = Boolean(socialStatus.instagram?.hasAccessToken) || accounts.some((a) => a.platform === 'instagram_reels' && a.auth_mode === 'oauth_connected');
@@ -375,51 +377,51 @@ export function PublishingPage({ user }: { user: AuthUser }) {
 
         return (
           <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <div className="w-full max-w-lg rounded-2xl bg-[#0F172A] border border-white/12 p-6 space-y-4 dropdown-pop text-xs max-h-[90vh] overflow-y-auto">
+            <div className="w-full max-w-lg rounded-xl bg-[#19191B] border border-[rgba(237,237,237,0.12)] p-6 space-y-4 dropdown-pop text-[12px] max-h-[90vh] overflow-y-auto">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="font-display text-lg font-bold text-white">Connect Social Channels</h2>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <h2 className="text-[17px] font-medium text-[#EDEDED]">Connect social channels</h2>
+                  <p className="text-[12px] text-[#85858B] mt-0.5">
                     Admins save developer app keys once — after that, anyone connects with one click. Manual publishing always works without API keys.
                   </p>
                 </div>
-                <button type="button" onClick={() => setConnectOpen(false)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
-                  <X className="w-4 h-4" />
+                <button type="button" onClick={() => setConnectOpen(false)} className="p-1 text-[#85858B] hover:text-[#EDEDED] cursor-pointer">
+                  <X className="w-4 h-4" strokeWidth={1.5} />
                 </button>
               </div>
 
-              {/* Clean 1-Click Channel Cards */}
+              {/* Channel Cards */}
               <div className="space-y-2.5">
                 {/* YouTube */}
-                <div className="p-4 rounded-xl bg-[#0B111E] border border-white/[0.07] flex items-center justify-between gap-3">
+                <div className="p-4 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.08)] flex items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-white text-sm">YouTube & Analytics</span>
+                      <span className="font-medium text-[#EDEDED] text-[14px]">YouTube & Analytics</span>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-medium border ${
                           ytConnected
-                            ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                            ? 'bg-[#4CC38A]/12 border-[#4CC38A]/25 text-[#4CC38A]'
                             : ytKeysSaved
-                              ? 'bg-sky-500/15 border-sky-500/30 text-sky-300'
-                              : 'bg-white/[0.05] border-white/10 text-slate-400'
+                              ? 'bg-[#232325] border-[rgba(237,237,237,0.12)] text-[#EDEDED]'
+                              : 'bg-[#232325] border-[rgba(237,237,237,0.08)] text-[#85858B]'
                         }`}
                       >
-                        {ytConnected ? 'Connected' : ytKeysSaved ? 'Ready to Sign In' : 'Manual Mode'}
+                        {ytConnected ? 'Connected' : ytKeysSaved ? 'Ready to sign in' : 'Manual mode'}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1">
+                    <p className="text-[12px] text-[#85858B] mt-1">
                       {ytConnected
-                        ? 'Direct upload, scheduling, and live YouTube analytics enabled.'
+                        ? 'Direct upload, scheduling, and live YouTube analytics enabled'
                         : ytKeysSaved
-                          ? 'Google app is ready. Sign in to connect your Bang On channel.'
-                          : 'Add Google OAuth keys once in Admin Setup to enable 1-click sign-in.'}
+                          ? 'Google app is ready. Sign in to connect your Bang On channel'
+                          : 'Add Google OAuth keys once in Admin Setup to enable 1-click sign-in'}
                     </p>
                   </div>
                   {ytKeysSaved ? (
                     <button
                       type="button"
                       onClick={startYouTubeOAuth}
-                      className="px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-semibold text-xs shrink-0 cursor-pointer"
+                      className="h-8 px-3.5 rounded-lg btn-primary text-[12px] shrink-0 cursor-pointer"
                     >
                       {ytConnected ? 'Reconnect' : 'Sign in with Google'}
                     </button>
@@ -427,7 +429,7 @@ export function PublishingPage({ user }: { user: AuthUser }) {
                     <button
                       type="button"
                       onClick={() => setDevSetupOpen(true)}
-                      className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 text-slate-200 font-medium shrink-0 cursor-pointer"
+                      className="h-8 px-3 rounded-lg btn-secondary text-[12px] shrink-0 cursor-pointer"
                     >
                       Set up
                     </button>
@@ -435,56 +437,56 @@ export function PublishingPage({ user }: { user: AuthUser }) {
                 </div>
 
                 {/* Instagram Reels */}
-                <div className="p-4 rounded-xl bg-[#0B111E] border border-white/[0.07] flex items-center justify-between gap-3">
+                <div className="p-4 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.08)] flex items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-white text-sm">Instagram Reels</span>
+                      <span className="font-medium text-[#EDEDED] text-[14px]">Instagram Reels</span>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-medium border ${
                           igConnected
-                            ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-                            : 'bg-white/[0.05] border-white/10 text-slate-400'
+                            ? 'bg-[#4CC38A]/12 border-[#4CC38A]/25 text-[#4CC38A]'
+                            : 'bg-[#232325] border-[rgba(237,237,237,0.08)] text-[#85858B]'
                         }`}
                       >
-                        {igConnected ? 'Connected' : 'Manual Mode'}
+                        {igConnected ? 'Connected' : 'Manual mode'}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1">
-                      {igConnected ? 'Meta Business Graph token saved.' : 'Optional: add Meta Business Account ID & token in Admin Setup.'}
+                    <p className="text-[12px] text-[#85858B] mt-1">
+                      {igConnected ? 'Meta Business Graph token saved' : 'Optional: add Meta Business Account ID & token in Admin Setup'}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setDevSetupOpen(true)}
-                    className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 text-slate-200 font-medium shrink-0 cursor-pointer"
+                    className="h-8 px-3 rounded-lg btn-secondary text-[12px] shrink-0 cursor-pointer"
                   >
                     {igConnected ? 'Manage' : 'Set up'}
                   </button>
                 </div>
 
                 {/* TikTok */}
-                <div className="p-4 rounded-xl bg-[#0B111E] border border-white/[0.07] flex items-center justify-between gap-3">
+                <div className="p-4 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.08)] flex items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-white text-sm">TikTok</span>
+                      <span className="font-medium text-[#EDEDED] text-[14px]">TikTok</span>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-medium border ${
                           ttReady
-                            ? 'bg-sky-500/15 border-sky-500/30 text-sky-300'
-                            : 'bg-white/[0.05] border-white/10 text-slate-400'
+                            ? 'bg-[#232325] border-[rgba(237,237,237,0.12)] text-[#EDEDED]'
+                            : 'bg-[#232325] border-[rgba(237,237,237,0.08)] text-[#85858B]'
                         }`}
                       >
-                        {ttReady ? 'App Keys Saved' : 'Manual Mode'}
+                        {ttReady ? 'App keys saved' : 'Manual mode'}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-1">
-                      {ttReady ? 'TikTok Content Posting keys configured.' : 'Schedule & export clips now, or add TikTok Developer keys later.'}
+                    <p className="text-[12px] text-[#85858B] mt-1">
+                      {ttReady ? 'TikTok Content Posting keys configured' : 'Schedule & export clips now, or add TikTok Developer keys later'}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setDevSetupOpen(true)}
-                    className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 text-slate-200 font-medium shrink-0 cursor-pointer"
+                    className="h-8 px-3 rounded-lg btn-secondary text-[12px] shrink-0 cursor-pointer"
                   >
                     {ttReady ? 'Manage' : 'Set up'}
                   </button>
@@ -492,41 +494,41 @@ export function PublishingPage({ user }: { user: AuthUser }) {
               </div>
 
               {/* Collapsible Admin Developer App Setup Drawer */}
-              <div className="rounded-xl border border-white/[0.08] bg-[#0B111E]/60 overflow-hidden">
+              <div className="rounded-lg border border-[rgba(237,237,237,0.08)] bg-[#141415] overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setDevSetupOpen((o) => !o)}
-                  className="w-full px-4 py-3 flex items-center justify-between text-xs font-medium text-slate-300 hover:text-white hover:bg-white/[0.03] cursor-pointer transition"
+                  className="w-full px-4 py-3 flex items-center justify-between text-[12px] font-medium text-[#A1A1A6] hover:text-[#EDEDED] hover:bg-[#19191B] cursor-pointer transition-colors"
                 >
                   <span className="flex items-center gap-2">
-                    <Settings2 className="w-3.5 h-3.5 text-sky-400" />
-                    Admin Developer Setup (One-Time App Keys)
+                    <Settings2 className="w-3.5 h-3.5 text-[#85858B]" strokeWidth={1.5} />
+                    Admin developer setup (one-time app keys)
                   </span>
-                  {devSetupOpen ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronRight className="w-4 h-4 text-slate-400" />}
+                  {devSetupOpen ? <ChevronDown className="w-4 h-4 text-[#85858B]" strokeWidth={1.5} /> : <ChevronRight className="w-4 h-4 text-[#85858B]" strokeWidth={1.5} />}
                 </button>
 
                 {devSetupOpen && (
-                  <form onSubmit={saveSocialKeys} className="p-4 pt-2 border-t border-white/[0.06] space-y-4">
+                  <form onSubmit={saveSocialKeys} className="p-4 pt-3 border-t border-[rgba(237,237,237,0.06)] space-y-4">
                     {/* YouTube Keys */}
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold text-white">Google / YouTube OAuth App</span>
-                        <span className="text-[10px] text-slate-400">Google Cloud Console</span>
+                        <span className="font-medium text-[#EDEDED]">Google / YouTube OAuth app</span>
+                        <span className="text-[11px] text-[#85858B]">Google Cloud Console</span>
                       </div>
                       <input
                         placeholder="Google OAuth Client ID"
                         value={oauthForm.ytClientId}
                         onChange={(e) => setOauthForm({ ...oauthForm, ytClientId: e.target.value })}
-                        className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10 focus:outline-none focus:border-sky-400/60"
+                        className="w-full h-9 px-3 rounded-lg bg-[#0F0F10] border border-[rgba(237,237,237,0.10)] text-[#EDEDED] placeholder:text-[#606066] focus:outline-none focus:border-[rgba(237,237,237,0.28)]"
                       />
                       <input
                         type="password"
                         placeholder="Google OAuth Client Secret"
                         value={oauthForm.ytClientSecret}
                         onChange={(e) => setOauthForm({ ...oauthForm, ytClientSecret: e.target.value })}
-                        className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10 focus:outline-none focus:border-sky-400/60"
+                        className="w-full h-9 px-3 rounded-lg bg-[#0F0F10] border border-[rgba(237,237,237,0.10)] text-[#EDEDED] placeholder:text-[#606066] focus:outline-none focus:border-[rgba(237,237,237,0.28)]"
                       />
-                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#080C15] border border-white/[0.06] text-[10px] font-mono-tc text-slate-400">
+                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#0F0F10] border border-[rgba(237,237,237,0.06)] text-[11px] font-mono-tc text-[#85858B]">
                         <span className="truncate">Redirect URI: {ytRedirectUri}</span>
                         <button
                           type="button"
@@ -534,58 +536,58 @@ export function PublishingPage({ user }: { user: AuthUser }) {
                             navigator.clipboard.writeText(ytRedirectUri);
                             setMsg('Copied Redirect URI');
                           }}
-                          className="text-sky-400 hover:text-sky-300 shrink-0 inline-flex items-center gap-1 cursor-pointer"
+                          className="text-[#EDEDED] hover:text-white shrink-0 inline-flex items-center gap-1 cursor-pointer"
                         >
-                          <ClipboardCopy className="w-3 h-3" /> Copy
+                          <ClipboardCopy className="w-3 h-3" strokeWidth={1.5} /> Copy
                         </button>
                       </div>
                     </div>
 
                     {/* Instagram Keys */}
-                    <div className="space-y-2 pt-2 border-t border-white/[0.06]">
+                    <div className="space-y-2 pt-3 border-t border-[rgba(237,237,237,0.06)]">
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold text-white">Instagram Reels (Meta Graph API)</span>
-                        <span className="text-[10px] text-slate-400">Business Account</span>
+                        <span className="font-medium text-[#EDEDED]">Instagram Reels (Meta Graph API)</span>
+                        <span className="text-[11px] text-[#85858B]">Business account</span>
                       </div>
                       <input
                         placeholder="Instagram Business Account ID"
                         value={oauthForm.igUserId}
                         onChange={(e) => setOauthForm({ ...oauthForm, igUserId: e.target.value })}
-                        className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10 focus:outline-none focus:border-sky-400/60"
+                        className="w-full h-9 px-3 rounded-lg bg-[#0F0F10] border border-[rgba(237,237,237,0.10)] text-[#EDEDED] placeholder:text-[#606066] focus:outline-none focus:border-[rgba(237,237,237,0.28)]"
                       />
                       <input
                         type="password"
                         placeholder="Long-lived Meta Graph Access Token"
                         value={oauthForm.igAccessToken}
                         onChange={(e) => setOauthForm({ ...oauthForm, igAccessToken: e.target.value })}
-                        className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10 focus:outline-none focus:border-sky-400/60"
+                        className="w-full h-9 px-3 rounded-lg bg-[#0F0F10] border border-[rgba(237,237,237,0.10)] text-[#EDEDED] placeholder:text-[#606066] focus:outline-none focus:border-[rgba(237,237,237,0.28)]"
                       />
                     </div>
 
                     {/* TikTok Keys */}
-                    <div className="space-y-2 pt-2 border-t border-white/[0.06]">
+                    <div className="space-y-2 pt-3 border-t border-[rgba(237,237,237,0.06)]">
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold text-white">TikTok Content Posting API</span>
-                        <span className="text-[10px] text-slate-400">TikTok for Developers</span>
+                        <span className="font-medium text-[#EDEDED]">TikTok Content Posting API</span>
+                        <span className="text-[11px] text-[#85858B]">TikTok for Developers</span>
                       </div>
                       <input
                         placeholder="TikTok Client Key"
                         value={oauthForm.ttClientKey}
                         onChange={(e) => setOauthForm({ ...oauthForm, ttClientKey: e.target.value })}
-                        className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10 focus:outline-none focus:border-sky-400/60"
+                        className="w-full h-9 px-3 rounded-lg bg-[#0F0F10] border border-[rgba(237,237,237,0.10)] text-[#EDEDED] placeholder:text-[#606066] focus:outline-none focus:border-[rgba(237,237,237,0.28)]"
                       />
                       <input
                         type="password"
                         placeholder="TikTok Client Secret"
                         value={oauthForm.ttClientSecret}
                         onChange={(e) => setOauthForm({ ...oauthForm, ttClientSecret: e.target.value })}
-                        className="w-full px-3 py-2 rounded-lg bg-[#080C15] border border-white/10 focus:outline-none focus:border-sky-400/60"
+                        className="w-full h-9 px-3 rounded-lg bg-[#0F0F10] border border-[rgba(237,237,237,0.10)] text-[#EDEDED] placeholder:text-[#606066] focus:outline-none focus:border-[rgba(237,237,237,0.28)]"
                       />
                     </div>
 
                     <div className="flex justify-end">
-                      <button type="submit" className="px-4 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 text-[#070A12] font-semibold cursor-pointer">
-                        Save App Keys
+                      <button type="submit" className="h-8 px-4 rounded-lg btn-primary text-[12px] cursor-pointer">
+                        Save app keys
                       </button>
                     </div>
                   </form>
@@ -593,7 +595,7 @@ export function PublishingPage({ user }: { user: AuthUser }) {
               </div>
 
               <div className="flex justify-end">
-                <button type="button" onClick={() => setConnectOpen(false)} className="px-4 py-2 rounded-lg bg-white/[0.06] hover:bg-white/10 text-slate-200 cursor-pointer">
+                <button type="button" onClick={() => setConnectOpen(false)} className="h-9 px-4 rounded-lg btn-secondary text-[13px] cursor-pointer">
                   Done
                 </button>
               </div>
