@@ -29,13 +29,68 @@ const SEO_STOPWORDS = new Set([
   'going', 'gonna', 'wanna', 'gotta', 'want', 'need', 'know', 'think', 'thought', 'feel', 'make', 'made', 'take', 'took',
   'come', 'came', 'look', 'looking', 'give', 'gave', 'getting', 'gets', 'got', 'get', 'say', 'said', 'saying', 'tell',
   'told', 'talk', 'talking', 'mean', 'means', 'yeah', 'yes', 'okay', 'well', 'right', 'now', 'still', 'also', 'even',
-  'more', 'most', 'some', 'many', 'much', 'very', 'only', 'other', 'another', 'such', 'same', 'good', 'great', 'best',
+  'more', 'most', 'some', 'many', 'much', 'only', 'other', 'another', 'such', 'same', 'good', 'great', 'best',
   'first', 'last', 'next', 'back', 'down', 'out', 'off', 'away', 'around', 'because', 'since', 'while', 'though', 'would',
   'could', 'should', 'will', 'cant', 'dont', 'doesnt', 'didnt', 'wont', 'isnt', 'arent', 'wasnt', 'werent', 'thats', 'heres',
-  'theres', 'theyre', 'were', 'ive', 'youve', 'weve', 'id', 'youd', 'hed', 'shed', 'one', 'two', 'three', 'four', 'five',
+  'theres', 'theyre', 'ive', 'youve', 'weve', 'id', 'youd', 'hed', 'shed', 'one', 'two', 'three', 'four', 'five',
   'time', 'times', 'day', 'days', 'way', 'ways', 'lot', 'lots', 'bit', 'little', 'big', 'new', 'old', 'own', 'every', 'all',
   'any', 'can', 'did', 'does', 'doing', 'done', 'let', 'lets', 'see', 'seen', 'saw', 'put', 'set', 'use', 'used', 'using',
+  'once', 'each', 'both', 'else', 'long', 'term', 'video', 'today', 'point', 'part', 'area', 'sense', 'state', 'number',
+  'place', 'instead', 'without', 'within', 'across', 'alongside', 'toward', 'towards', 'either', 'neither', 'whether',
 ]);
+
+// Words that make awkward bigram fragments when paired with nouns (e.g. "Sequence Creates", "Defined Priority", "Feels Strained")
+const JUNK_PHRASE_WORDS = new Set([
+  'creates', 'create', 'created', 'creating', 'becomes', 'become', 'becoming', 'appears', 'appear', 'feels', 'feel',
+  'matters', 'matter', 'coming', 'moving', 'defined', 'define', 'defining', 'trying', 'making', 'working', 'pushed',
+  'treated', 'carried', 'receives', 'received', 'increases', 'increase', 'reduces', 'reduce', 'prevents', 'prevent',
+  'protects', 'protect', 'ensures', 'ensure', 'removes', 'remove', 'replaces', 'replace', 'changes', 'change', 'happens',
+  'happen', 'allows', 'allow', 'forces', 'force', 'supports', 'support', 'starts', 'start', 'stops', 'stop', 'looks',
+  'sounds', 'seems', 'exists', 'exist', 'lacks', 'lack', 'gives', 'takes', 'keeps', 'shows', 'helps', 'needs', 'wants',
+  'knows', 'thinks', 'says', 'tells', 'asks', 'answers', 'answer', 'shifts', 'slows', 'grows', 'builds', 'building',
+  'adds', 'added', 'waits', 'wait', 'proceeds', 'competes', 'compounds', 'compound', 'disperses', 'fractures', 'disappears',
+  'reconsider', 'reassess', 'requires', 'resolve', 'evaluated', 'assessed', 'applied', 'correcting', 'strengthening',
+  'improving', 'refining', 'clarifying', 'expanding', 'accelerating', 'stabilizing', 'stabilize', 'abandon', 'abandoned',
+  'dismissed', 'sequenced', 'organized', 'divided', 'undefined', 'strained', 'active', 'simple', 'clear', 'full', 'equal',
+  'heavy', 'quiet', 'subtle', 'steady', 'calm', 'light', 'small', 'dramatic', 'reasonable', 'meaningful', 'potential',
+  'potentially', 'simultaneously', 'collectively', 'gradually', 'dramatically', 'meaningfully', 'incrementally',
+  'deliberately', 'immediately', 'permanently', 'frequently', 'rarely', 'usually', 'often', 'aggressively', 'precisely',
+  'randomly', 'properly', 'completely', 'entirely', 'clearly', 'quickly', 'fully', 'correctly', 'earlier', 'current',
+  'existing', 'primary', 'secondary', 'possible', 'impossible', 'necessary', 'useful', 'worth', 'valid', 'important',
+  'urgent', 'busy', 'responsible', 'rational', 'measurable', 'endless', 'visible', 'manageable', 'contextual', 'directional',
+  'fragmented', 'concentrated', 'constant', 'sustained', 'continuous', 'partial', 'multiple', 'several', 'certain',
+]);
+
+function truncateClean(text: string, maxLen: number): string {
+  const s = text.trim();
+  if (s.length <= maxLen) return s;
+  const cut = s.slice(0, maxLen).replace(/\s+\S*$/, '').replace(/[,;:\-–—]+$/, '').trim();
+  return cut || s.slice(0, maxLen).trim();
+}
+
+function appendBrandClean(baseTitle: string, showTitle: string, showShort: string, includeBrand: boolean, maxLen = 72): string {
+  const cleanBase = truncateClean(baseTitle, maxLen);
+  if (!includeBrand) return cleanBase;
+  const full = `${cleanBase} | ${showTitle}`;
+  if (full.length <= maxLen + 8) return full;
+  const withShort = `${cleanBase} | ${showShort}`;
+  if (withShort.length <= maxLen + 8) return withShort;
+  return cleanBase;
+}
+
+function cleanSentenceDisplay(s: string): string {
+  let out = s
+    .replace(/\[[^\]]*\]/g, '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  // Strip casual spoken filler openers cleanly
+  out = out.replace(/^(so|um+|uh+|yeah|well|okay|ok|like|now|today|and|but|because)\s*,?\s*/i, '').trim();
+  if (out && out[0] >= 'a' && out[0] <= 'z') {
+    out = out[0].toUpperCase() + out.slice(1);
+  }
+  return out;
+}
 
 function fmtChapterTime(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
@@ -202,88 +257,142 @@ function analyzeTranscriptForSeo(segments: TranscriptSeg[], totalDurationSec: nu
   const allTokens = fullText.match(/[A-Za-z][A-Za-z0-9'-]{2,}/g) || [];
   const wordCount = allTokens.length;
 
-  // 1. Extract real spoken keywords & multi-word phrases (TF + Proper Noun boost!)
-  const wordScores = new Map<string, { score: number; display: string }>();
-  const phraseScores = new Map<string, { score: number; display: string }>();
+  // 1. Extract genuine noun/concept keywords & clean noun-phrase bigrams (ZERO broken verb fragments!)
+  const wordScores = new Map<string, { score: number; count: number; display: string }>();
+  const phraseScores = new Map<string, { score: number; count: number; display: string }>();
 
   for (let i = 0; i < allTokens.length; i++) {
     const raw = allTokens[i].replace(/^'+|'+$/g, '');
     const low = raw.toLowerCase();
-    if (low.length < 3 || SEO_STOPWORDS.has(low)) continue;
+    if (low.length < 3 || SEO_STOPWORDS.has(low) || JUNK_PHRASE_WORDS.has(low)) continue;
     const isProper = /^[A-Z][a-z]{2,}/.test(raw) || (/^[A-Z]{2,5}$/.test(raw) && raw !== 'THE');
-    const prev = wordScores.get(low) || { score: 0, display: isProper ? raw : low };
-    prev.score += isProper ? 2.4 : 1.0;
-    if (isProper) prev.display = raw;
+    const prev = wordScores.get(low) || { score: 0, count: 0, display: isProper ? raw : low };
+    prev.count += 1;
+    prev.score += isProper ? 1.8 : 1.0;
+    if (isProper && prev.count <= 2) prev.display = raw;
     wordScores.set(low, prev);
 
-    // Bigram phrases from consecutive meaningful words
     if (i + 1 < allTokens.length) {
       const raw2 = allTokens[i + 1].replace(/^'+|'+$/g, '');
       const low2 = raw2.toLowerCase();
-      if (low2.length >= 3 && !SEO_STOPWORDS.has(low2)) {
+      if (
+        low2.length >= 3 &&
+        low2 !== low &&
+        !SEO_STOPWORDS.has(low2) &&
+        !JUNK_PHRASE_WORDS.has(low2)
+      ) {
         const key = `${low} ${low2}`;
-        const pPrev = phraseScores.get(key) || { score: 0, display: `${raw} ${raw2}` };
-        pPrev.score += 2.2;
+        const pPrev = phraseScores.get(key) || { score: 0, count: 0, display: `${raw} ${raw2}` };
+        pPrev.count += 1;
+        pPrev.score += 2.6;
         phraseScores.set(key, pPrev);
       }
     }
   }
 
+  // Only keep real recurring noun-phrase concepts (mentioned >= 2 times, OR proper noun pairs like "Nakasero Market")
   const topPhrases = [...phraseScores.values()]
-    .filter((p) => p.score >= 4.0)
+    .filter((p) => p.count >= 2 || (/^[A-Z][a-z]+ [A-Z][a-z]+$/.test(p.display) && p.score >= 2.5))
     .sort((a, b) => b.score - a.score)
     .slice(0, 6)
     .map((p) => titleCasePhrase(p.display));
 
   const topWords = [...wordScores.values()]
+    .filter((w) => w.count >= 2 || wordCount < 80)
     .sort((a, b) => b.score - a.score)
-    .slice(0, 12)
-    .map((w) => (w.display[0] === w.display[0].toUpperCase() ? w.display : w.display.toLowerCase()));
+    .slice(0, 14)
+    .map((w) => titleCasePhrase(w.display));
 
-  const topTopicTerms = [...new Set([...topPhrases, ...topWords.map(titleCasePhrase)])].slice(0, 8);
+  // Deduplicate topic terms (avoid keeping single word "Drivers" when "Stability Drivers" is already in top phrases)
+  const phraseWordSet = new Set(topPhrases.join(' ').toLowerCase().split(/\s+/));
+  const distinctWords = topWords.filter((w) => !phraseWordSet.has(w.toLowerCase()));
+  const topTopicTerms = [...new Set([...topPhrases, ...distinctWords, ...topWords])].slice(0, 8);
 
-  // 2. Score spoken sentences for Hook / Thesis / Key Takeaways
-  const sentences: Array<{ start: number; text: string; score: number }> = [];
-  for (const seg of cleanedSegs) {
-    const parts = seg.clean.split(/(?<=[.!?])\s+/).map(cleanSpokenLine).filter((p) => p.split(/\s+/).length >= 5);
-    for (const p of parts) {
-      let sc = 40;
-      const wc = p.split(/\s+/).length;
-      if (wc >= 6 && wc <= 18) sc += 14;
-      if (/\?/.test(p)) sc += 12;
-      if (/\b(why|secret|mistake|truth|never|always|actually|reason|problem|solution|real|money|revenue|growth|biggest|best|worst|how to)\b/i.test(p)) {
-        sc += 18;
-      }
-      if (/\d/.test(p)) sc += 8;
-      // Bonus for mentioning top real topics
-      const lower = p.toLowerCase();
-      for (const kw of topWords.slice(0, 6)) {
-        if (lower.includes(kw.toLowerCase())) sc += 7;
-      }
-      sentences.push({ start: seg.start_seconds, text: p, score: sc });
-    }
-  }
-
-  sentences.sort((a, b) => b.score - a.score);
-  const bestHookSentence = sentences[0]?.text || cleanedSegs[0]?.clean || '';
-
-  // Pick up to 3 distinct key takeaways from across the video (spaced apart in time)
-  const takeaways: string[] = [];
-  const usedTimes: number[] = [];
-  for (const s of sentences) {
-    if (takeaways.length >= 3) break;
-    if (usedTimes.some((t) => Math.abs(t - s.start) < Math.max(8, totalDurationSec / 6))) continue;
-    const trimmed = s.text.length > 130 ? `${s.text.slice(0, 127).replace(/\s+\S*$/, '')}...` : s.text;
-    takeaways.push(trimmed);
-    usedTimes.push(s.start);
-  }
-
-  // 3. Build REAL timestamped YouTube chapters grounded strictly inside actual video duration!
+  // 2. Reconstruct real complete sentences with approximate timestamps across the whole video!
+  const timedSentences: Array<{ start: number; text: string; isQuestion: boolean; isOpening: boolean; score: number }> = [];
   const effectiveDur = Math.max(
     totalDurationSec || 0,
     cleanedSegs.length > 0 ? cleanedSegs[cleanedSegs.length - 1].end_seconds : 0
   );
-  const chapterCount = effectiveDur < 90 ? 3 : effectiveDur < 420 ? 4 : effectiveDur < 1200 ? 5 : 6;
+
+  // Stitch adjacent transcript segments into sentence chunks so Whisper's mid-sentence splits become full sentences!
+  let bufText = '';
+  let bufStart = cleanedSegs[0]?.start_seconds || 0;
+  const flushSentences = (chunk: string, chunkStart: number) => {
+    const parts = chunk
+      .split(/(?<=[.!?])\s+/)
+      .map((p) => p.trim())
+      .filter((p) => p.length >= 16);
+    for (const rawPart of parts) {
+      // Skip outro CTAs ("Hope you guys learned a lot", "like, comment, and subscribe")
+      if (/\b(like,?\s*comment|subscribe|see you in the next|hope you guys|if we haven't met|i am libban|ask libs)\b/i.test(rawPart)) {
+        continue;
+      }
+      const clean = cleanSentenceDisplay(rawPart);
+      const wc = clean.split(/\s+/).length;
+      if (wc < 5 || wc > 28) continue;
+
+      const isQuestion = clean.endsWith('?');
+      const isOpening = chunkStart <= Math.max(45, effectiveDur * 0.16);
+      let sc = 40;
+      if (wc >= 6 && wc <= 17) sc += 14;
+      if (isQuestion && wc <= 15) sc += 22;
+      if (isOpening) sc += 10;
+      if (/\b(what actually matters|challenge becomes|mistake many|problem|solution|secret|truth|why|how to|instead of|matters most|comes from|changes everything)\b/i.test(clean)) {
+        sc += 18;
+      }
+      // Reward mentioning the top real topics from the video
+      const low = clean.toLowerCase();
+      let topicHits = 0;
+      for (const kw of topTopicTerms.slice(0, 6)) {
+        if (low.includes(kw.toLowerCase())) topicHits += 1;
+      }
+      sc += Math.min(24, topicHits * 8);
+
+      // Penalize raw conversational fillers / incomplete lead-ins
+      if (/^(in this video|today|now|this|that|it)\b/i.test(clean) && !isQuestion) sc -= 8;
+      if (rawPart.trim().startsWith('Because ') || rawPart.trim().startsWith('Or ')) sc -= 12;
+
+      timedSentences.push({ start: chunkStart, text: clean, isQuestion, isOpening, score: sc });
+    }
+  };
+
+  for (const seg of cleanedSegs) {
+    if (!bufText) bufStart = seg.start_seconds;
+    bufText = bufText ? `${bufText} ${seg.clean}` : seg.clean;
+    if (/[.!?]$/.test(bufText) && bufText.length >= 35) {
+      flushSentences(bufText, bufStart);
+      bufText = '';
+    }
+  }
+  if (bufText) flushSentences(bufText, bufStart);
+
+  // Best Opening Question / Thesis (almost always states the exact premise of the video!)
+  const openingQuestions = timedSentences
+    .filter((s) => s.isOpening && s.isQuestion && s.text.split(/\s+/).length >= 5 && s.text.split(/\s+/).length <= 14)
+    .sort((a, b) => b.score - a.score);
+  const openingThesis = timedSentences
+    .filter((s) => s.isOpening && !s.isQuestion && s.text.split(/\s+/).length >= 7 && s.text.split(/\s+/).length <= 22)
+    .sort((a, b) => b.score - a.score);
+
+  const rankedAll = [...timedSentences].sort((a, b) => b.score - a.score);
+  const coreQuestion = openingQuestions[0]?.text || rankedAll.find((s) => s.isQuestion && s.text.length <= 72)?.text || '';
+  const coreThesis = openingThesis[0]?.text || rankedAll.find((s) => !s.isQuestion)?.text || cleanedSegs[0]?.clean || '';
+
+  // Pick 3 distinct, complete, high-insight takeaways spaced cleanly across the video
+  const takeaways: string[] = [];
+  const usedTimes: number[] = [];
+  for (const s of rankedAll) {
+    if (takeaways.length >= 3) break;
+    if (s.text === coreQuestion || s.text === coreThesis) continue;
+    if (s.text.split(/\s+/).length < 6) continue;
+    if (usedTimes.some((t) => Math.abs(t - s.start) < Math.max(12, effectiveDur / 5.5))) continue;
+    takeaways.push(truncateClean(s.text, 145));
+    usedTimes.push(s.start);
+  }
+
+  // 3. Build REAL Timestamped YouTube Chapters strictly inside actual video duration with clean topic labels!
+  const chapterCount = effectiveDur < 90 ? 3 : effectiveDur < 360 ? 4 : effectiveDur < 900 ? 5 : 6;
   const chapters: Array<{ time: string; label: string }> = [];
 
   if (cleanedSegs.length > 0 && effectiveDur > 10) {
@@ -291,22 +400,22 @@ function analyzeTranscriptForSeo(segments: TranscriptSeg[], totalDurationSec: nu
     for (let ci = 0; ci < chapterCount; ci++) {
       const winStart = ci === 0 ? 0 : Math.floor(ci * sliceLen);
       const winEnd = (ci + 1) * sliceLen;
-      const inSlice = cleanedSegs.filter((s) => s.start_seconds >= winStart - 2 && s.start_seconds < winEnd);
-      const firstSeg = inSlice[0];
-      const chapterStart = ci === 0 ? 0 : Math.round(firstSeg ? firstSeg.start_seconds : winStart);
+      const sliceSentences = timedSentences.filter((s) => s.start >= winStart - 2 && s.start < winEnd);
+      const inSliceSegs = cleanedSegs.filter((s) => s.start_seconds >= winStart - 2 && s.start_seconds < winEnd);
+      const chapterStart = ci === 0 ? 0 : Math.round(sliceSentences[0]?.start ?? inSliceSegs[0]?.start_seconds ?? winStart);
 
-      // Pick the punchiest phrase/line inside this exact video slice
-      let label = ci === 0 ? 'Intro & Opening Hook' : ci === chapterCount - 1 ? 'Key Takeaway & Outro' : `Part ${ci + 1}`;
-      if (inSlice.length > 0) {
-        const bestInSlice = [...inSlice].sort((a, b) => b.clean.length - a.clean.length)[0];
-        const words = bestInSlice.clean
-          .replace(/[.!?,;:]+/g, '')
-          .split(/\s+/)
-          .filter(Boolean);
-        const snippet = words.slice(0, 7).join(' ');
-        if (snippet.length >= 8) {
-          label = titleCasePhrase(snippet.length > 48 ? snippet.slice(0, 48).replace(/\s+\S*$/, '') : snippet);
-        }
+      let label = ci === 0 ? 'Intro & Core Question' : ci === chapterCount - 1 ? 'Key Takeaway & Summary' : `Key Insight ${ci + 1}`;
+      if (ci === 0 && coreQuestion && coreQuestion.length <= 54) {
+        label = titleCasePhrase(coreQuestion.replace(/\?$/, ''));
+      } else if (sliceSentences.length > 0) {
+        const bestSent = [...sliceSentences].sort((a, b) => b.score - a.score)[0];
+        // Clean clause up to comma/period/50 chars
+        const firstClause = bestSent.text.split(/[,:;—–]/)[0].replace(/[.!?]+$/, '').trim();
+        const candidate = firstClause.split(/\s+/).length >= 3 ? firstClause : bestSent.text.replace(/[.!?]+$/, '');
+        label = titleCasePhrase(truncateClean(candidate, 52));
+      } else if (inSliceSegs.length > 0) {
+        const bestSeg = [...inSliceSegs].sort((a, b) => b.clean.length - a.clean.length)[0];
+        label = titleCasePhrase(truncateClean(bestSeg.clean.replace(/[.!?,;:]+/g, ''), 48));
       }
       if (chapters.some((ch) => ch.time === fmtChapterTime(chapterStart))) continue;
       chapters.push({ time: fmtChapterTime(chapterStart), label });
@@ -320,7 +429,8 @@ function analyzeTranscriptForSeo(segments: TranscriptSeg[], totalDurationSec: nu
     topPhrases,
     topWords,
     topTopicTerms,
-    bestHookSentence,
+    coreQuestion,
+    coreThesis,
     takeaways,
     chapters,
     fullText,
@@ -463,45 +573,72 @@ Return strictly JSON with keys:
   const showTag = `#${ctx.showShort.replace(/[^A-Za-z0-9]/g, '')}`;
 
   // =========================================================================
-  // PATH A: REAL TRANSCRIPT-GROUNDED SEO (Reads what the speakers ACTUALLY said!)
+  // PATH A: REAL TRANSCRIPT-GROUNDED SEO (100% faithful to what the video actually says — NEVER forces unrelated episode titles!)
   // =========================================================================
   if (hasRealTranscript) {
-    const t1 = analysis.topTopicTerms[0] || cleanTitle;
+    const transcriptLower = analysis.fullText.toLowerCase();
+    const epTitleKeywords = (cleanTitle.toLowerCase().match(/[a-z]{4,}/g) || []).filter((w) => !SEO_STOPWORDS.has(w));
+    const episodeTitleMatchesVideo =
+      epTitleKeywords.length > 0 && epTitleKeywords.some((w) => transcriptLower.includes(w));
+
+    const showKeywords = (ctx.showTitle.toLowerCase().match(/[a-z]{4,}/g) || []).filter(
+      (w) => !SEO_STOPWORDS.has(w) && !['correct', 'wrong', 'game', 'question', 'show', 'louder'].includes(w)
+    );
+    const showMatchesVideo =
+      episodeTitleMatchesVideo || showKeywords.some((w) => transcriptLower.includes(w));
+
+    const t1 = analysis.topTopicTerms[0] || (episodeTitleMatchesVideo ? cleanTitle : 'Key Strategy');
     const t2 = analysis.topTopicTerms[1] || '';
     const t3 = analysis.topTopicTerms[2] || '';
-    const shortHook = analysis.bestHookSentence
-      .replace(/[.!?]+$/, '')
-      .split(/\s+/)
-      .slice(0, 10)
-      .join(' ');
-    const hookHeadline = shortHook.length >= 16 ? titleCasePhrase(shortHook) : cleanTitle;
+    const cleanQ = analysis.coreQuestion ? titleCasePhrase(analysis.coreQuestion) : '';
 
-    // Build honest titles directly from what is actually spoken in the video!
-    const primary_title =
-      t2 && !cleanTitle.toLowerCase().includes(t1.toLowerCase())
-        ? `${cleanTitle}: ${t1} & ${t2} | ${ctx.showTitle}`
-        : `${hookHeadline} | ${ctx.showTitle}`;
+    // Build natural, grammatical YouTube titles grounded strictly in the video's REAL topic (zero mid-word truncation!)
+    let basePrimary = '';
+    if (cleanQ && cleanQ.length >= 18 && cleanQ.length <= 66) {
+      basePrimary = cleanQ;
+    } else if (t2 && t3) {
+      basePrimary = `${t1}, ${t2} & ${t3}: What Actually Works`;
+    } else if (t2) {
+      basePrimary = `${t1} & ${t2}: Full Breakdown`;
+    } else {
+      basePrimary = `The Truth About ${t1}`;
+    }
 
-    const alt_titles = [
-      t2 ? `The Truth About ${t1} & ${t2} | ${ctx.showTitle}` : `${cleanTitle} — Full Breakdown | ${ctx.showTitle}`,
-      `${hookHeadline} (${ctx.showShort})`,
-      t3 ? `${cleanTitle}: ${t1}, ${t2} & ${t3}` : `What Nobody Tells You About ${t1} | ${ctx.showTitle}`,
-    ].map((t) => t.slice(0, 92));
+    const primary_title = appendBrandClean(basePrimary, ctx.showTitle, ctx.showShort, showMatchesVideo, 70);
 
-    // Derive real content-matched hashtags from spoken topics + show brand
+    const altCandidates = [
+      t2 ? `${t1} vs ${t2}: How to Focus on What Matters Most` : `What Nobody Tells You About ${t1}`,
+      t2 && t3
+        ? `How ${t1} and ${t2} Fix ${t3}`
+        : cleanQ && cleanQ !== basePrimary
+          ? cleanQ
+          : `${t1} Explained: The Real Strategy`,
+      analysis.coreThesis && analysis.coreThesis.length <= 72
+        ? titleCasePhrase(truncateClean(analysis.coreThesis.replace(/[.!?]+$/, ''), 68))
+        : t2
+          ? `Why Most People Get ${t1} & ${t2} Wrong`
+          : `Mastering ${t1}: Step-by-Step Breakdown`,
+    ];
+    const alt_titles = Array.from(
+      new Set(altCandidates.map((c) => appendBrandClean(c, ctx.showTitle, ctx.showShort, showMatchesVideo, 70)))
+    ).slice(0, 3);
+
+    // Derive real content-matched hashtags strictly from the video's actual spoken topics
     const topicHashtags = analysis.topTopicTerms
-      .slice(0, 5)
+      .slice(0, 6)
       .map((term) => `#${term.replace(/[^A-Za-z0-9]/g, '')}`)
       .filter((h) => h.length >= 4 && h.length <= 24);
-    const hashtags = Array.from(new Set([...topicHashtags, showTag, '#BangOn'])).slice(0, 8);
+    const hashtags = Array.from(
+      new Set([...topicHashtags, ...(showMatchesVideo ? [showTag] : []), '#BangOn'])
+    ).slice(0, 8);
 
-    // Derive real SEO keywords from spoken phrases + show brand
+    // Derive real SEO search keywords strictly from the video's actual spoken phrases & topics
     const keywords = Array.from(
       new Set([
         ...analysis.topPhrases.map((p) => p.toLowerCase()),
-        ...analysis.topWords.slice(0, 6).map((w) => w.toLowerCase()),
-        cleanTitle,
-        ctx.showTitle,
+        ...analysis.topTopicTerms.slice(0, 6).map((w) => w.toLowerCase()),
+        ...(episodeTitleMatchesVideo ? [cleanTitle.toLowerCase()] : []),
+        ...(showMatchesVideo ? [ctx.showTitle] : []),
         'Bang On Entertainment',
       ])
     ).slice(0, 12);
@@ -513,31 +650,41 @@ Return strictly JSON with keys:
 
     const takeawayLines =
       analysis.takeaways.length > 0
-        ? ['In this video:', ...analysis.takeaways.map((line) => `• "${line}"`)]
+        ? ['Key takeaways:', ...analysis.takeaways.map((line) => `• ${line}`)]
         : [];
 
-    const introLine = t2
-      ? `In this episode of ${ctx.showTitle}, we dive into ${t1}, ${t2}${t3 ? `, and ${t3}` : ''} — breaking down ${cleanTitle}.`
-      : `In this episode of ${ctx.showTitle}, we break down ${cleanTitle} and unpack ${t1}.`;
+    // Natural opening summary written directly from what the video actually says!
+    const summaryParagraph = [
+      analysis.coreQuestion && analysis.coreThesis && analysis.coreQuestion !== analysis.coreThesis
+        ? `${analysis.coreQuestion} ${analysis.coreThesis}`
+        : analysis.coreThesis || analysis.coreQuestion || `In this video, we break down ${t1}${t2 ? ` and ${t2}` : ''}.`,
+      t2
+        ? `We unpack ${t1.toLowerCase()}, ${t2.toLowerCase()}${t3 ? `, and ${t3.toLowerCase()}` : ''} so you know exactly what to focus on next.`
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
 
     const description = [
-      introLine,
+      summaryParagraph,
       '',
       ...takeawayLines,
       ...(takeawayLines.length ? [''] : []),
       ...chapterLines,
       ...(chapterLines.length ? [''] : []),
-      `Subscribe to Bang On Entertainment for more from ${ctx.showTitle}.`,
+      showMatchesVideo
+        ? `Subscribe to Bang On Entertainment for more episodes of ${ctx.showTitle}.`
+        : `Subscribe to Bang On Entertainment for more videos.`,
       hashtags.join(' '),
     ].join('\n');
 
     return {
-      primary_title: primary_title.slice(0, 95),
+      primary_title,
       alt_titles,
       description,
       hashtags,
       keywords,
-      provider: 'bangon_transcript_seo_v2',
+      provider: 'bangon_transcript_seo_v3',
       groundedIn,
     };
   }

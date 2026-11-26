@@ -734,6 +734,7 @@ test('Bang On Post-Production — Full End-to-End Verification Suite (Tests 1–
       gs.description.toLowerCase().includes('kampala') || gs.keywords.some((k) => k.toLowerCase().includes('kampala')),
       'SEO must reflect actual spoken words from the transcript (Kampala/Uganda/Nakasero)'
     );
+    assert.ok(!gs.primary_title.toLowerCase().includes('ownership'), 'Unrelated episode placeholder title must NOT bleed into video-grounded SEO title');
     assert.ok(!gs.description.includes('35:00'), 'Chapters must never fabricate timestamps beyond real video length');
   });
 });
