@@ -11,6 +11,7 @@ import {
 } from '../lib/auth.js';
 import { broadcastEvent, createNotification, logActivity, notifyRoleUsers } from '../lib/events.js';
 import { evaluateAchievements } from '../lib/gamification.js';
+import { syncEditorTaskForEpisode } from '../lib/tasks.js';
 
 export async function reviewRoutes(app: FastifyInstance) {
   // List all reviewable deliverables & their version stacks
@@ -165,6 +166,10 @@ export async function reviewRoutes(app: FastifyInstance) {
         );
       }
     });
+
+    if (del.deliverable_type === 'long_form') {
+      syncEditorTaskForEpisode(del.episode_id, { actorId: req.authUser!.id });
+    }
 
     notifyRoleUsers(['producer', 'admin'], {
       eventType: 'version.submitted',
@@ -451,6 +456,10 @@ export async function reviewRoutes(app: FastifyInstance) {
         }
       }
     });
+
+    if (del.deliverable_type === 'long_form') {
+      syncEditorTaskForEpisode(del.episode_id, { actorId: req.authUser!.id });
+    }
 
     if (del.assigned_editor_id) {
       createNotification({

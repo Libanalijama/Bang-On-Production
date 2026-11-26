@@ -228,6 +228,20 @@ test('Bang On Post-Production — Full End-to-End Verification Suite (Tests 1–
     const ws = await req('GET', `/api/episodes/${tgiqEpisodeId}`, { token: producerToken });
     const dels = ws.json.deliverables as Array<{ id: string; deliverable_type: string }>;
     tgiqLongFormDelId = dels.find((d) => d.deliverable_type === 'long_form')!.id;
+
+    // 9. Assigned editor MUST automatically receive an edit task with live footage status!
+    const edTasks = await req('GET', '/api/tasks?mine=true', { token: editorToken });
+    assert.equal(edTasks.status, 200);
+    const autoTask = (edTasks.json.tasks as Array<Record<string, unknown>>).find((tk) => tk.episode_id === tgiqEpisodeId);
+    assert.ok(autoTask, 'Assigned editor must automatically see an edit task after assignment & raw footage upload');
+    assert.ok(Number(autoTask.raw_footage_count) >= 1, 'Editor task must report live raw footage count');
+
+    // 10. Authenticated media download returns Content-Disposition attachment header for assigned editor
+    const dlRes = await fetch(`${address}/api/media/${tgiqRawAssetId}/stream?download=1`, {
+      headers: { Authorization: `Bearer ${editorToken}` },
+    });
+    assert.equal(dlRes.status, 200);
+    assert.ok(String(dlRes.headers.get('content-disposition') || '').includes('attachment'), 'Download endpoint must set Content-Disposition attachment');
   });
 
   // =========================================================================
@@ -531,12 +545,18 @@ test('Bang On Post-Production — Full End-to-End Verification Suite (Tests 1–
     });
     assert.equal(camApprove.status, 403);
 
-    // Editor cannot approve or publish
+    // Editor cannot approve, publish, or manually change episode status back to footage_pending!
     const edApprove = await req('POST', `/api/versions/${tgiqV2Id}/decision`, {
       token: editorToken,
       body: { decision: 'approved' },
     });
     assert.equal(edApprove.status, 403);
+
+    const edStatusOverride = await req('PATCH', `/api/episodes/${tgiqEpisodeId}`, {
+      token: editorToken,
+      body: { status: 'footage_pending' },
+    });
+    assert.equal(edStatusOverride.status, 403, 'Editors must NOT manually override episode pipeline status');
 
     const edPublish = await req('POST', '/api/publishing/schedule', {
       token: editorToken,
@@ -598,16 +618,12 @@ test('Bang On Post-Production — Full End-to-End Verification Suite (Tests 1–
   });
 
   // =========================================================================
-  // TEST 8: AI SEO Generator, Delete/Undo Controls & Social OAuth Config
+  // TEST 8: Video-Only AI SEO Generator, Delete/Undo Controls & Social OAuth Config
   // =========================================================================
-  await t.test('Test 8 — AI SEO Generator, Undo/Delete Publishing & Comments, and Social Integrations', async () => {
-    // 1. AI SEO Generator creates show-tailored titles, alt titles, description, keywords, hashtags
-    const seo = await req('POST', `/api/deliverables/${tgiqLongFormDelId}/packaging/ai-generate`, { token: producerToken });
-    assert.equal(seo.status, 200);
-    const sug = seo.json.suggestion as { primary_title: string; alt_titles: string[]; description: string; hashtags: string[]; keywords: string[] };
-    assert.ok(sug.primary_title.includes('The Game In Question'));
-    assert.equal(sug.alt_titles.length, 3);
-    assert.ok(sug.hashtags.includes('#TGIQ'));
+  await t.test('Test 8 — Video-Only AI SEO Generator, Undo/Delete Publishing & Comments, and Social Integrations', async () => {
+    // 1. Video-Only AI SEO MUST refuse (422) to generate from episode title when no spoken transcript exists!
+    const seoNoSpeech = await req('POST', `/api/deliverables/${tgiqLongFormDelId}/packaging/ai-generate`, { token: producerToken });
+    assert.equal(seoNoSpeech.status, 422, 'AI SEO must NEVER fall back to generating from episode title without spoken video speech');
 
     // 2. Undo / Delete published or scheduled post cleanly reverts status back to approved
     const calBefore = await req('GET', '/api/publishing/calendar', { token: producerToken });

@@ -153,25 +153,33 @@ function findLocalWhisperBinAndModel(): { bin: string; model: string } | null {
 
 async function transcribeEpisodeVideoOnDemand(
   episodeId: string,
-  videoAsset: { id: string; file_name: string; relative_path: string; duration_seconds: number | null }
-): Promise<TranscriptSeg[]> {
+  videoAsset: { id: string; file_name: string; relative_path: string; storage_location_id?: string | null; duration_seconds: number | null }
+): Promise<{ segments: TranscriptSeg[]; error?: string }> {
   if (config.aiProvider === 'offline_heuristic' && process.env.NODE_TEST_CONTEXT) {
-    return [];
+    return { segments: [], error: 'Test sandbox uses synthetic video without speech.' };
   }
   const whisper = findLocalWhisperBinAndModel();
-  if (!whisper) return [];
+  if (!whisper) {
+    return { segments: [], error: 'Local Whisper speech model is not installed on this machine.' };
+  }
 
   let absPath = '';
   try {
-    const stor = queryOne<{ root_path: string }>(`SELECT root_path FROM storage_locations WHERE is_primary = 1 LIMIT 1`);
+    const stor =
+      (videoAsset.storage_location_id
+        ? queryOne<{ root_path: string }>(`SELECT root_path FROM storage_locations WHERE id = ?`, videoAsset.storage_location_id)
+        : null) ||
+      queryOne<{ root_path: string }>(`SELECT root_path FROM storage_locations ORDER BY created_at ASC LIMIT 1`);
     const root = stor?.root_path || config.nasRootPath;
     absPath = path.isAbsolute(videoAsset.relative_path)
       ? videoAsset.relative_path
       : resolveSafeStoragePath(root, videoAsset.relative_path);
-  } catch {
-    return [];
+  } catch (ex) {
+    return { segments: [], error: ex instanceof Error ? ex.message : 'Could not resolve video path on storage.' };
   }
-  if (!absPath || !fs.existsSync(absPath)) return [];
+  if (!absPath || !fs.existsSync(absPath)) {
+    return { segments: [], error: `Video file "${videoAsset.file_name}" could not be found on storage.` };
+  }
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bangon-seo-whisper-'));
   try {
@@ -182,19 +190,23 @@ async function transcribeEpisodeVideoOnDemand(
     await execFileAsync(
       'ffmpeg',
       ['-y', '-hide_banner', '-loglevel', 'error', '-i', absPath, '-t', '1200', '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', wavPath],
-      { timeout: 45000 }
+      { timeout: 60000 }
     );
-    if (!fs.existsSync(wavPath) || fs.statSync(wavPath).size < 8000) return [];
+    if (!fs.existsSync(wavPath) || fs.statSync(wavPath).size < 8000) {
+      return { segments: [], error: 'No usable audio track was found in this video.' };
+    }
 
     // Run local Whisper Metal GPU transcription
     await execFileAsync(
       whisper.bin,
       ['-m', whisper.model, '-f', wavPath, '-l', config.whisperLanguage || 'en', '-oj', '-of', outPrefix, '-t', '4'],
-      { timeout: 90000 }
+      { timeout: 180000 }
     );
 
     const jsonPath = `${outPrefix}.json`;
-    if (!fs.existsSync(jsonPath)) return [];
+    if (!fs.existsSync(jsonPath)) {
+      return { segments: [], error: 'Whisper finished without producing a transcript file.' };
+    }
     const parsed = JSON.parse(fs.readFileSync(jsonPath, 'utf8')) as {
       transcription?: Array<{ offsets?: { from?: number; to?: number }; text?: string }>;
     };
@@ -242,9 +254,9 @@ async function transcribeEpisodeVideoOnDemand(
       });
     }
 
-    return segments;
-  } catch {
-    return [];
+    return { segments };
+  } catch (ex) {
+    return { segments: [], error: ex instanceof Error ? ex.message : 'Transcription failed.' };
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -465,14 +477,12 @@ function saveOrgSettings(orgId: string, patch: Record<string, unknown>) {
   return next;
 }
 
-// Optional LLM call (Anthropic / OpenAI / Gemini / OpenRouter / local llama.cpp) with REAL transcript-driven local SEO engine!
+// Strictly video-transcript-grounded SEO generator (NEVER falls back to episode title or notes!)
 async function generateSeoPack(ctx: {
   showTitle: string;
   showShort: string;
   showFormat: string;
   episodeCode: string;
-  episodeTitle: string;
-  instructions: string;
   segments: TranscriptSeg[];
   videoDurationSeconds: number;
   videoFileName: string | null;
@@ -486,7 +496,7 @@ async function generateSeoPack(ctx: {
   keywords: string[];
   provider: string;
   groundedIn: {
-    source: 'video_transcript' | 'episode_notes';
+    source: 'video_transcript';
     segmentCount: number;
     wordCount: number;
     videoFileName: string | null;
@@ -494,32 +504,33 @@ async function generateSeoPack(ctx: {
     transcribedOnDemand: boolean;
     detectedTopics: string[];
   };
-}> {
+} | null> {
   const analysis = analyzeTranscriptForSeo(ctx.segments, ctx.videoDurationSeconds);
-  const hasRealTranscript = analysis.wordCount >= 12;
+  const hasRealTranscript = analysis.wordCount >= 10 && analysis.segmentCount >= 1;
+  if (!hasRealTranscript) {
+    return null;
+  }
+
   const timestampedExcerpt = ctx.segments
-    .slice(0, 120)
+    .slice(0, 140)
     .map((s) => `[${fmtChapterTime(s.start_seconds)}] ${s.text}`)
     .join('\n')
-    .slice(0, 7500);
+    .slice(0, 8000);
 
-  const prompt = `Generate YouTube & social SEO metadata JSON for Bang On Entertainment based strictly on the ACTUAL video content below.
-Show: ${ctx.showTitle} (${ctx.showFormat})
-Episode: ${ctx.episodeCode} - ${ctx.episodeTitle}
+  const prompt = `Generate YouTube & social SEO metadata JSON based STRICTLY and EXCLUSIVELY on the spoken video transcript below. Do NOT invent or assume any topic not explicitly spoken in the transcript.
 Deliverable: ${ctx.deliverableType}
-Notes: ${ctx.instructions}
 Actual video transcript (${analysis.wordCount} words, ${fmtChapterTime(analysis.effectiveDur)} total):
-${timestampedExcerpt || '(No speech detected in video)'}
+${timestampedExcerpt}
 
 Return strictly JSON with keys:
-- primary_title (punchy, honest to what is actually discussed, <68 chars)
-- alt_titles (array of 3 strong alternatives based on real moments in the video)
+- primary_title (punchy, honest to what is actually discussed in the transcript, <68 chars)
+- alt_titles (array of 3 strong alternatives based strictly on real moments in the transcript)
 - description (engaging 2-3 short paragraphs summarizing what actually happens in the video + real timestamped Chapters within ${fmtChapterTime(analysis.effectiveDur)} + subscribe CTA)
-- hashtags (array of 6-8 strings starting with # relevant to the actual topics discussed)
+- hashtags (array of 6-8 strings starting with # relevant strictly to the topics spoken in the video)
 - keywords (array of 8-12 SEO search phrases matching what viewers would search for this exact video).`;
 
   const groundedIn = {
-    source: (hasRealTranscript ? 'video_transcript' : 'episode_notes') as 'video_transcript' | 'episode_notes',
+    source: 'video_transcript' as const,
     segmentCount: analysis.segmentCount,
     wordCount: analysis.wordCount,
     videoFileName: ctx.videoFileName,
@@ -571,220 +582,113 @@ Return strictly JSON with keys:
     // Gracefully fall back to transcript-driven local SEO engine
   }
 
-  const cleanTitle = ctx.episodeTitle.replace(/^.*?—\s*/, '').trim();
-  const isTgiq = ctx.showShort === 'TGIQ';
-  const isCmiiw = ctx.showShort.startsWith('CMIIW');
-  const isAuction = ctx.showShort === 'AUCT';
-  const isLic = ctx.showShort === 'LIC';
   const showTag = `#${ctx.showShort.replace(/[^A-Za-z0-9]/g, '')}`;
+  const transcriptLower = analysis.fullText.toLowerCase();
+  const showKeywords = (ctx.showTitle.toLowerCase().match(/[a-z]{4,}/g) || []).filter(
+    (w) => !SEO_STOPWORDS.has(w) && !['correct', 'wrong', 'game', 'question', 'show', 'louder'].includes(w)
+  );
+  const showMatchesVideo = showKeywords.some((w) => transcriptLower.includes(w));
 
-  // =========================================================================
-  // PATH A: REAL TRANSCRIPT-GROUNDED SEO (100% faithful to what the video actually says — NEVER forces unrelated episode titles!)
-  // =========================================================================
-  if (hasRealTranscript) {
-    const transcriptLower = analysis.fullText.toLowerCase();
-    const epTitleKeywords = (cleanTitle.toLowerCase().match(/[a-z]{4,}/g) || []).filter((w) => !SEO_STOPWORDS.has(w));
-    const episodeTitleMatchesVideo =
-      epTitleKeywords.length > 0 && epTitleKeywords.some((w) => transcriptLower.includes(w));
+  const t1 = analysis.topTopicTerms[0] || 'Inside the Story';
+  const t2 = analysis.topTopicTerms[1] || '';
+  const t3 = analysis.topTopicTerms[2] || '';
+  const cleanQ = analysis.coreQuestion ? titleCasePhrase(analysis.coreQuestion) : '';
 
-    const showKeywords = (ctx.showTitle.toLowerCase().match(/[a-z]{4,}/g) || []).filter(
-      (w) => !SEO_STOPWORDS.has(w) && !['correct', 'wrong', 'game', 'question', 'show', 'louder'].includes(w)
-    );
-    const showMatchesVideo =
-      episodeTitleMatchesVideo || showKeywords.some((w) => transcriptLower.includes(w));
-
-    const t1 = analysis.topTopicTerms[0] || (episodeTitleMatchesVideo ? cleanTitle : 'Key Strategy');
-    const t2 = analysis.topTopicTerms[1] || '';
-    const t3 = analysis.topTopicTerms[2] || '';
-    const cleanQ = analysis.coreQuestion ? titleCasePhrase(analysis.coreQuestion) : '';
-
-    // Build natural, grammatical YouTube titles grounded strictly in the video's REAL topic (zero mid-word truncation!)
-    let basePrimary = '';
-    if (cleanQ && cleanQ.length >= 18 && cleanQ.length <= 66) {
-      basePrimary = cleanQ;
-    } else if (t2 && t3) {
-      basePrimary = `${t1}, ${t2} & ${t3}: What Actually Works`;
-    } else if (t2) {
-      basePrimary = `${t1} & ${t2}: Full Breakdown`;
-    } else {
-      basePrimary = `The Truth About ${t1}`;
-    }
-
-    const primary_title = appendBrandClean(basePrimary, ctx.showTitle, ctx.showShort, showMatchesVideo, 70);
-
-    const altCandidates = [
-      t2 ? `${t1} & ${t2}: What Actually Moves the Needle` : `What Nobody Tells You About ${t1}`,
-      t2 && t3
-        ? `How to Balance ${t1}, ${t2} & ${t3}`
-        : cleanQ && cleanQ !== basePrimary
-          ? cleanQ
-          : `${t1} Explained: The Real Breakdown`,
-      analysis.coreThesis && analysis.coreThesis.length <= 72
-        ? titleCasePhrase(truncateClean(analysis.coreThesis.replace(/[.!?]+$/, ''), 68))
-        : t2
-          ? `Why Most People Get ${t1} & ${t2} Wrong`
-          : `Mastering ${t1}: Full Breakdown`,
-    ];
-    const alt_titles = Array.from(
-      new Set(altCandidates.map((c) => appendBrandClean(c, ctx.showTitle, ctx.showShort, showMatchesVideo, 70)))
-    ).slice(0, 3);
-
-    // Derive real content-matched hashtags strictly from the video's actual spoken topics
-    const topicHashtags = analysis.topTopicTerms
-      .slice(0, 6)
-      .map((term) => `#${term.replace(/[^A-Za-z0-9]/g, '')}`)
-      .filter((h) => h.length >= 4 && h.length <= 24);
-    const hashtags = Array.from(
-      new Set([...topicHashtags, ...(showMatchesVideo ? [showTag] : []), '#BangOn'])
-    ).slice(0, 8);
-
-    // Derive real SEO search keywords strictly from the video's actual spoken phrases & topics
-    const keywords = Array.from(
-      new Set([
-        ...analysis.topPhrases.map((p) => p.toLowerCase()),
-        ...analysis.topTopicTerms.slice(0, 6).map((w) => w.toLowerCase()),
-        ...(episodeTitleMatchesVideo ? [cleanTitle.toLowerCase()] : []),
-        ...(showMatchesVideo ? [ctx.showTitle] : []),
-        'Bang On Entertainment',
-      ])
-    ).slice(0, 12);
-
-    const chapterLines =
-      analysis.chapters.length > 0
-        ? ['Chapters:', ...analysis.chapters.map((c) => `${c.time} ${c.label}`)]
-        : [];
-
-    const takeawayLines =
-      analysis.takeaways.length > 0
-        ? ['Key takeaways:', ...analysis.takeaways.map((line) => `• ${line}`)]
-        : [];
-
-    // Natural opening summary written directly from what the video actually says!
-    const summaryParagraph = [
-      analysis.coreQuestion && analysis.coreThesis && analysis.coreQuestion !== analysis.coreThesis
-        ? `${analysis.coreQuestion} ${analysis.coreThesis}`
-        : analysis.coreThesis || analysis.coreQuestion || `In this video, we break down ${t1}${t2 ? ` and ${t2}` : ''}.`,
-      t2
-        ? `We unpack ${t1.toLowerCase()}, ${t2.toLowerCase()}${t3 ? `, and ${t3.toLowerCase()}` : ''} so you know exactly what to focus on next.`
-        : '',
-    ]
-      .filter(Boolean)
-      .join(' ');
-
-    const description = [
-      summaryParagraph,
-      '',
-      ...takeawayLines,
-      ...(takeawayLines.length ? [''] : []),
-      ...chapterLines,
-      ...(chapterLines.length ? [''] : []),
-      showMatchesVideo
-        ? `Subscribe to Bang On Entertainment for more episodes of ${ctx.showTitle}.`
-        : `Subscribe to Bang On Entertainment for more videos.`,
-      hashtags.join(' '),
-    ].join('\n');
-
-    return {
-      primary_title,
-      alt_titles,
-      description,
-      hashtags,
-      keywords,
-      provider: 'bangon_transcript_seo_v3',
-      groundedIn,
-    };
+  let basePrimary = '';
+  if (cleanQ && cleanQ.length >= 18 && cleanQ.length <= 66) {
+    basePrimary = cleanQ;
+  } else if (t2 && t3) {
+    basePrimary = `${t1}, ${t2} & ${t3}: The Full Story`;
+  } else if (t2) {
+    basePrimary = `${t1} & ${t2}: Full Breakdown`;
+  } else {
+    basePrimary = `The Truth About ${t1}`;
   }
 
-  // =========================================================================
-  // PATH B: HONEST FALLBACK (When episode has no video or silent video with no speech)
-  // =========================================================================
-  let primary_title = `${cleanTitle} | ${ctx.showTitle}`;
-  let alt_titles = [
-    `The Truth About ${cleanTitle} (${ctx.showShort})`,
-    `${cleanTitle} — Full Breakdown | Bang On`,
-    `Inside ${cleanTitle} | ${ctx.showTitle}`,
+  const primary_title = appendBrandClean(basePrimary, ctx.showTitle, ctx.showShort, showMatchesVideo, 70);
+
+  const altCandidates = [
+    t2 ? `${t1} & ${t2}: What Really Happened` : `What Nobody Tells You About ${t1}`,
+    t2 && t3
+      ? `Inside ${t1}, ${t2} & ${t3}`
+      : cleanQ && cleanQ !== basePrimary
+        ? cleanQ
+        : `${t1} Explained: The Real Breakdown`,
+    analysis.coreThesis && analysis.coreThesis.length <= 72
+      ? titleCasePhrase(truncateClean(analysis.coreThesis.replace(/[.!?]+$/, ''), 68))
+      : t2
+        ? `Why Most People Get ${t1} & ${t2} Wrong`
+        : `${t1}: Full Breakdown`,
   ];
-  let hashtags = ['#BangOn', showTag, '#UKEntertainment', '#YouTubeUK'];
-  let keywords = ['Bang On Entertainment', ctx.showTitle, cleanTitle, 'British YouTube show'];
+  const alt_titles = Array.from(
+    new Set(altCandidates.map((c) => appendBrandClean(c, ctx.showTitle, ctx.showShort, showMatchesVideo, 70)))
+  ).slice(0, 3);
 
-  if (isTgiq) {
-    primary_title = `${cleanTitle} | The Game In Question`;
-    alt_titles = [
-      `${cleanTitle} — The Real Numbers Behind Football`,
-      `Why Everyone Got This Wrong: ${cleanTitle} | TGIQ`,
-      `${cleanTitle} (Deep Dive) | Bang On Sports`,
-    ];
-    hashtags = ['#TheGameInQuestion', '#TGIQ', '#BangOnSports', '#FootballAnalysis', '#PremierLeague', '#FootballDebate', '#BangOn'];
-    keywords = ['The Game In Question', 'Bang On Sports', 'football investigation', 'Premier League analysis', cleanTitle, 'UK football podcast'];
-  } else if (isCmiiw) {
-    const edition = ctx.showTitle.includes('Sports') ? 'Sports' : ctx.showTitle.includes('Music') ? 'Music' : 'Internet';
-    primary_title = `${cleanTitle} | Correct Me If I'm Wrong (${edition})`;
-    alt_titles = [
-      `3v3 ${edition} Showdown: ${cleanTitle} | CMIIW`,
-      `Who Actually Knows ${edition}?! ${cleanTitle}`,
-      `This ${edition} Round Went Off The Rails | Bang On`,
-    ];
-    hashtags = ['#CorrectMeIfImWrong', '#CMIIW', `#CMIIW${edition}`, '#BangOn', '#PanelShow', '#GameShow', '#UKEntertainment'];
-    keywords = ["Correct Me If I'm Wrong", `CMIIW ${edition}`, 'Bang On Entertainment', '3v3 panel game show', cleanTitle];
-  } else if (isAuction) {
-    primary_title = `${cleanTitle} | The Auction`;
-    alt_titles = [
-      `Bidding War: ${cleanTitle} | The Auction`,
-      `He Overpaid For THIS?! ${cleanTitle} | Bang On`,
-      `Ultimate Strategy Auction: ${cleanTitle}`,
-    ];
-    hashtags = ['#TheAuction', '#BangOn', '#GameShow', '#StrategyGame', '#UKEntertainment'];
-    keywords = ['The Auction', 'Bang On Entertainment', 'strategy game show', 'bidding war challenge', cleanTitle];
-  } else if (isLic) {
-    primary_title = `${cleanTitle} | Louder in Court`;
-    alt_titles = [
-      `CASE CLOSED? ${cleanTitle} | Louder in Court`,
-      `Guilty or Not Guilty: ${cleanTitle} | Bang On`,
-      `The Most Heated Debate Yet: ${cleanTitle}`,
-    ];
-    hashtags = ['#LouderInCourt', '#BangOn', '#DebateShow', '#CourtroomDebate', '#HotTakes'];
-    keywords = ['Louder in Court', 'Bang On Entertainment', 'entertainment debate show', cleanTitle];
-  }
+  const topicHashtags = analysis.topTopicTerms
+    .slice(0, 6)
+    .map((term) => `#${term.replace(/[^A-Za-z0-9]/g, '')}`)
+    .filter((h) => h.length >= 4 && h.length <= 24);
+  const hashtags = Array.from(
+    new Set([...topicHashtags, ...(showMatchesVideo ? [showTag] : []), '#BangOn'])
+  ).slice(0, 8);
 
-  const dur = Math.max(0, ctx.videoDurationSeconds || 0);
-  const fallbackChapters =
-    dur >= 45
-      ? [
-          'Chapters:',
-          `00:00 Intro & Setup`,
-          `${fmtChapterTime(dur * 0.2)} Main Discussion`,
-          `${fmtChapterTime(dur * 0.65)} Key Turning Point`,
-          `${fmtChapterTime(dur * 0.88)} Wrap-Up`,
-        ]
-      : ['Chapters:', '00:00 Intro', '00:30 Main Segment'];
+  const keywords = Array.from(
+    new Set([
+      ...analysis.topPhrases.map((p) => p.toLowerCase()),
+      ...analysis.topTopicTerms.slice(0, 6).map((w) => w.toLowerCase()),
+      ...(showMatchesVideo ? [ctx.showTitle] : []),
+      'Bang On Entertainment',
+    ])
+  ).slice(0, 12);
+
+  const chapterLines =
+    analysis.chapters.length > 0
+      ? ['Chapters:', ...analysis.chapters.map((c) => `${c.time} ${c.label}`)]
+      : [];
+
+  const takeawayLines =
+    analysis.takeaways.length > 0
+      ? ['Key takeaways:', ...analysis.takeaways.map((line) => `• ${line}`)]
+      : [];
+
+  const summaryParagraph = [
+    analysis.coreQuestion && analysis.coreThesis && analysis.coreQuestion !== analysis.coreThesis
+      ? `${analysis.coreQuestion} ${analysis.coreThesis}`
+      : analysis.coreThesis || analysis.coreQuestion || `In this video, we cover ${t1}${t2 ? ` and ${t2}` : ''}.`,
+    t2
+      ? `We dive into ${t1.toLowerCase()}, ${t2.toLowerCase()}${t3 ? `, and ${t3.toLowerCase()}` : ''} throughout the video.`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   const description = [
-    `${ctx.episodeTitle} — Watch the full episode of ${ctx.showTitle} from Bang On Entertainment.`,
+    summaryParagraph,
     '',
-    ctx.instructions
-      ? `In this episode: ${ctx.instructions.slice(0, 240)}`
-      : `Full episode from Bang On Entertainment's ${ctx.showTitle}.`,
-    '',
-    ...fallbackChapters,
-    '',
-    `Subscribe to Bang On Entertainment for new episodes of ${ctx.showTitle}.`,
+    ...takeawayLines,
+    ...(takeawayLines.length ? [''] : []),
+    ...chapterLines,
+    ...(chapterLines.length ? [''] : []),
+    showMatchesVideo
+      ? `Subscribe to Bang On Entertainment for more episodes of ${ctx.showTitle}.`
+      : `Subscribe to Bang On Entertainment for more videos.`,
     hashtags.join(' '),
   ].join('\n');
 
   return {
-    primary_title: primary_title.slice(0, 95),
+    primary_title,
     alt_titles,
     description,
     hashtags,
     keywords,
-    provider: 'bangon_seo_engine',
+    provider: 'bangon_transcript_seo_v4',
     groundedIn,
   };
 }
 
 export async function integrationsAndUndoRoutes(app: FastifyInstance) {
   // =========================================================================
-  // 1. AI SEO GENERATOR FOR PACKAGING (Reads actual video transcript / transcribes on demand!)
+  // 1. AI SEO GENERATOR FOR PACKAGING (Strictly video-transcript only — NEVER falls back to episode title!)
   // =========================================================================
   app.post('/api/deliverables/:id/packaging/ai-generate', { preHandler: requireRoles(['admin', 'producer', 'publisher', 'editor']) }, async (req, reply) => {
     const { id } = req.params as { id: string };
@@ -797,12 +701,11 @@ export async function integrationsAndUndoRoutes(app: FastifyInstance) {
     const ep = queryOne<{
       code: string;
       title: string;
-      editing_instructions: string | null;
       show_title: string;
       short_name: string;
       format: string | null;
     }>(
-      `SELECT e.code, e.title, e.editing_instructions, s.title as show_title, s.short_name, s.format
+      `SELECT e.code, e.title, s.title as show_title, s.short_name, s.format
        FROM episodes e JOIN shows s ON s.id = e.show_id WHERE e.id = ?`,
       del.episode_id
     );
@@ -813,21 +716,38 @@ export async function integrationsAndUndoRoutes(app: FastifyInstance) {
       id: string;
       file_name: string;
       relative_path: string;
+      storage_location_id: string | null;
       duration_seconds: number | null;
     }>(
-      `SELECT id, file_name, relative_path, duration_seconds
+      `SELECT id, file_name, relative_path, storage_location_id, duration_seconds
        FROM media_assets
-       WHERE episode_id = ? AND width IS NOT NULL AND asset_role != 'clip_export'
+       WHERE episode_id = ? AND width IS NOT NULL AND asset_role NOT IN ('clip_export', 'thumbnail', 'review_proxy')
        ORDER BY CASE asset_role WHEN 'master_export' THEN 1 WHEN 'raw_camera' THEN 2 WHEN 'screen_recording' THEN 3 ELSE 4 END, created_at DESC
        LIMIT 1`,
       del.episode_id
     );
 
-    // Load real spoken transcript segments from DB
-    const latestTr = queryOne<{ id: string }>(
-      `SELECT id FROM transcripts WHERE episode_id = ? ORDER BY created_at DESC LIMIT 1`,
-      del.episode_id
-    );
+    if (!sourceVideo) {
+      return reply.code(422).send({
+        error: 'Upload a video to this episode first — SEO is only generated from your uploaded video, never from the episode title.',
+      });
+    }
+
+    // Load real spoken transcript matching THIS exact video first (ignoring non-speech VAD fallbacks!)
+    const latestTr =
+      queryOne<{ id: string }>(
+        `SELECT id FROM transcripts
+         WHERE media_asset_id = ? AND engine NOT LIKE '%vad_fallback%'
+         ORDER BY created_at DESC LIMIT 1`,
+        sourceVideo.id
+      ) ||
+      queryOne<{ id: string }>(
+        `SELECT id FROM transcripts
+         WHERE episode_id = ? AND engine NOT LIKE '%vad_fallback%'
+         ORDER BY created_at DESC LIMIT 1`,
+        del.episode_id
+      );
+
     let segments: TranscriptSeg[] = latestTr
       ? queryAll<TranscriptSeg>(
           `SELECT start_seconds, end_seconds, text FROM transcript_segments WHERE transcript_id = ? ORDER BY segment_index ASC`,
@@ -835,12 +755,14 @@ export async function integrationsAndUndoRoutes(app: FastifyInstance) {
         )
       : [];
 
-    // If no transcript exists yet AND a real video was uploaded, transcribe it locally via Whisper Metal right now!
+    // If no real spoken transcript exists yet for this video, transcribe it locally via Whisper Metal right now!
     let transcribedOnDemand = false;
-    if (segments.length === 0 && sourceVideo) {
-      const freshSegs = await transcribeEpisodeVideoOnDemand(del.episode_id, sourceVideo);
-      if (freshSegs.length > 0) {
-        segments = freshSegs;
+    let transcribeError: string | undefined;
+    if (segments.length === 0) {
+      const fresh = await transcribeEpisodeVideoOnDemand(del.episode_id, sourceVideo);
+      transcribeError = fresh.error;
+      if (fresh.segments.length > 0) {
+        segments = fresh.segments;
         transcribedOnDemand = true;
       }
     }
@@ -850,14 +772,20 @@ export async function integrationsAndUndoRoutes(app: FastifyInstance) {
       showShort: ep.short_name,
       showFormat: ep.format || '',
       episodeCode: ep.code,
-      episodeTitle: ep.title,
-      instructions: ep.editing_instructions || '',
       segments,
-      videoDurationSeconds: Number(sourceVideo?.duration_seconds || 0),
-      videoFileName: sourceVideo?.file_name || null,
+      videoDurationSeconds: Number(sourceVideo.duration_seconds || 0),
+      videoFileName: sourceVideo.file_name || null,
       transcribedOnDemand,
       deliverableType: del.deliverable_type,
     });
+
+    if (!suggestion) {
+      return reply.code(422).send({
+        error: transcribeError
+          ? `Could not transcribe "${sourceVideo.file_name}": ${transcribeError} SEO is only generated from spoken video content.`
+          : `No clear spoken speech was detected in "${sourceVideo.file_name}". SEO is only generated from the video itself, never from the episode title.`,
+      });
+    }
 
     runSql(
       `INSERT INTO ai_usage_logs (id, provider, model, operation, input_tokens, output_tokens, estimated_cost_usd)

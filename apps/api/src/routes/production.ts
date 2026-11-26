@@ -16,6 +16,7 @@ import {
   computeUserLevelProfile,
   evaluateAchievements,
 } from '../lib/gamification.js';
+import { syncEditorTaskForEpisode } from '../lib/tasks.js';
 
 export async function productionRoutes(app: FastifyInstance) {
   // Dashboard — 12 Real KPIs + Action Queue + Real-Data Gamification Engine
@@ -240,8 +241,19 @@ export async function productionRoutes(app: FastifyInstance) {
       progress: computeEpisodeProgress(ep.id),
     }));
 
+    // Lazily ensure every assigned episode for this user has a synced editor task
+    for (const ep of episodes) {
+      if (ep.assigned_editor_id === user.id) {
+        const hasEdTask = queryOne<{ id: string }>(
+          `SELECT id FROM tasks WHERE episode_id = ? AND task_type IN ('edit_long_form', 'revisions') LIMIT 1`,
+          ep.id
+        );
+        if (!hasEdTask) syncEditorTaskForEpisode(ep.id);
+      }
+    }
+
     const myTasks = queryAll(
-      `SELECT t.*, e.code as episode_code, e.title as episode_title, s.brand_color
+      `SELECT t.*, e.code as episode_code, e.title as episode_title, e.status as episode_status, s.brand_color
        FROM tasks t
        JOIN episodes e ON e.id = t.episode_id
        JOIN shows s ON s.id = e.show_id
@@ -734,6 +746,10 @@ export async function productionRoutes(app: FastifyInstance) {
       }
     });
 
+    if (parsed.data.assigned_editor_id) {
+      syncEditorTaskForEpisode(id, { actorId: req.authUser!.id });
+    }
+
     logActivity({
       actorId: req.authUser!.id,
       action: 'episode.created',
@@ -901,16 +917,23 @@ export async function productionRoutes(app: FastifyInstance) {
     const ep = queryOne<Record<string, unknown>>(`SELECT * FROM episodes WHERE id = ?`, id);
     if (!ep) return reply.code(404).send({ error: 'Episode not found' });
 
-    // RBAC checks for sensitive transitions
+    // RBAC checks: Editors must NOT manually override episode pipeline status, assignments, deadlines, or instructions!
+    if (parsed.data.status !== undefined && !hasAnyRole(user, ['admin', 'producer', 'publisher'])) {
+      return reply.code(403).send({ error: 'Only Producers or Admins can manually change episode pipeline status' });
+    }
     const producerOnlyStatuses = ['approved', 'ready_to_publish', 'scheduled', 'published', 'archived'];
     if (parsed.data.status && producerOnlyStatuses.includes(parsed.data.status) && !hasAnyRole(user, ['admin', 'producer', 'publisher'])) {
       return reply.code(403).send({ error: 'Only Producers, Admins or Publishers can move episode to this status' });
     }
     if (
-      (parsed.data.assigned_editor_id !== undefined || parsed.data.assigned_producer_id !== undefined) &&
+      (parsed.data.assigned_editor_id !== undefined ||
+        parsed.data.assigned_producer_id !== undefined ||
+        parsed.data.edit_deadline !== undefined ||
+        parsed.data.editing_instructions !== undefined ||
+        parsed.data.title !== undefined) &&
       !hasAnyRole(user, ['admin', 'producer'])
     ) {
-      return reply.code(403).send({ error: 'Only Producers or Admins can assign editors or producers' });
+      return reply.code(403).send({ error: 'Only Producers or Admins can edit episode assignment, deadline, or brief settings' });
     }
 
     const nextEditor = parsed.data.assigned_editor_id !== undefined ? parsed.data.assigned_editor_id : (ep.assigned_editor_id as string | null);
@@ -960,6 +983,9 @@ export async function productionRoutes(app: FastifyInstance) {
       }
     });
 
+    // Automatically keep assigned editor's task synchronized with episode assignment, status & deadline
+    syncEditorTaskForEpisode(id, { actorId: user.id });
+
     logActivity({
       actorId: user.id,
       action: 'episode.updated',
@@ -977,6 +1003,26 @@ export async function productionRoutes(app: FastifyInstance) {
   app.get('/api/tasks', { preHandler: requireAuth }, async (req) => {
     const q = req.query as { mine?: string; episodeId?: string; status?: string };
     const user = req.authUser!;
+
+    // Ensure every active episode assigned to an editor automatically has a live synced editor task
+    const assignedEps = hasAnyRole(user, ['admin', 'producer'])
+      ? queryAll<{ id: string }>(
+          `SELECT id FROM episodes WHERE assigned_editor_id IS NOT NULL AND status != 'archived'`
+        )
+      : queryAll<{ id: string }>(
+          `SELECT id FROM episodes WHERE assigned_editor_id = ? AND status != 'archived'`,
+          user.id
+        );
+    for (const aep of assignedEps) {
+      const hasEdTask = queryOne<{ id: string }>(
+        `SELECT id FROM tasks WHERE episode_id = ? AND task_type IN ('edit_long_form', 'revisions') LIMIT 1`,
+        aep.id
+      );
+      if (!hasEdTask) {
+        syncEditorTaskForEpisode(aep.id);
+      }
+    }
+
     const conds: string[] = [];
     const params: string[] = [];
 
@@ -994,19 +1040,29 @@ export async function productionRoutes(app: FastifyInstance) {
     }
 
     const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
-    const tasks = queryAll(
-      `SELECT t.*, e.code as episode_code, e.title as episode_title, e.nas_folder_path,
-              s.title as show_title, s.brand_color,
-              u.name as assignee_name, d.title as deliverable_title
+    const rows = queryAll<Record<string, unknown>>(
+      `SELECT t.*, e.code as episode_code, e.title as episode_title, e.status as episode_status,
+              e.nas_folder_path, s.title as show_title, s.brand_color,
+              u.name as assignee_name, d.title as deliverable_title,
+              (SELECT COUNT(*) FROM media_assets m WHERE m.episode_id = e.id AND m.asset_role IN ('raw_camera','audio','screen_recording','graphics')) as raw_footage_count,
+              (SELECT fh.status FROM footage_handovers fh WHERE fh.episode_id = e.id ORDER BY fh.created_at DESC LIMIT 1) as handover_status,
+              (SELECT COUNT(*) FROM video_versions vv JOIN deliverables dd ON dd.id = vv.deliverable_id WHERE dd.episode_id = e.id) as version_count,
+              (SELECT COUNT(*) FROM comments c JOIN deliverables dd ON dd.id = c.deliverable_id WHERE dd.episode_id = e.id AND c.status IN ('open','reopened')) as open_comments_count
        FROM tasks t
        JOIN episodes e ON e.id = t.episode_id
        JOIN shows s ON s.id = e.show_id
        LEFT JOIN users u ON u.id = t.assigned_to_id
        LEFT JOIN deliverables d ON d.id = t.deliverable_id
        ${where}
-       ORDER BY CASE t.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 ELSE 4 END, t.due_at ASC`,
+       ORDER BY CASE WHEN t.status = 'done' THEN 1 ELSE 0 END ASC,
+                CASE t.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 ELSE 4 END,
+                t.due_at ASC`,
       ...params
     );
+    const tasks = rows.map((t) => ({
+      ...t,
+      episode_progress_pct: computeEpisodeProgress(t.episode_id as string).percent,
+    }));
     return { tasks };
   });
 

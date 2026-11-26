@@ -2,6 +2,21 @@
 
 All notable changes to the Bang On Post-Production Management Platform are documented here.
 
+## [0.8.0] — 2026-11-26
+
+### Strict Video-Only AI SEO, Auto Editor Task Sync, Open Pipeline UX & Editor Status Lock
+- **Strict Video-Only AI SEO & Fixed On-Demand Whisper Transcription (`apps/api/src/routes/integrations.ts`, `EpisodeWorkspacePage.tsx`):**
+  - Fixed the `storage_locations` SQL query bug (`no such column: is_primary`) that silently prevented on-demand Whisper Metal transcription from running on newly uploaded videos before Clip Factory ran.
+  - Matched transcripts strictly to the episode's active `media_asset_id` (ignoring non-speech `ffmpeg_vad_fallback` rows) and increased transcription timeout for long-form episodes.
+  - Completely removed the episode-title/notes fallback — `POST /api/deliverables/:id/packaging/ai-generate` now generates SEO exclusively from the video's actual spoken speech and cleanly returns HTTP `422` if no spoken video is present.
+- **Automatic Editor Task Sync & Live Status Telemetry (`apps/api/src/lib/tasks.ts`, `production.ts`, `media.ts`, `review.ts`, `TasksAndEditingPages.tsx`):**
+  - Assigning an editor, uploading/verifying raw footage, submitting a cut, requesting revisions, or approving a cut now automatically creates and keeps the editor's task in sync (with live notifications when raw footage is ready).
+  - Enriched `GET /api/tasks` and **My tasks** with live episode status, raw footage count, verification state, cut count, open revision note count, and progress %.
+- **Clear "Open pipeline" Flow & Strict Editor Status Lock (`TasksAndEditingPages.tsx`, `EpisodeWorkspacePage.tsx`, `production.ts`, `media.ts`):**
+  - Replaced the awkward split buttons on **Editing** with a clear **`Open pipeline →`** primary button and ensured assigned editors always see all of their active assigned episodes.
+  - Locked Episode `Status` (and producer editing instructions) read-only for editors on both UI and backend RBAC (`403` if an editor tries to change episode status back to `footage_pending` or `awaiting_assignment`).
+  - Added authenticated `?download=1` (`Content-Disposition: attachment`) download support on raw footage files inside `02 Footage`.
+
 ## [0.7.0] — 2026-11-26
 
 ### Unslop Graphite Broadcast Studio Redesign

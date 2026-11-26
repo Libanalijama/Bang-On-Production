@@ -16,6 +16,7 @@ import {
 } from '../lib/auth.js';
 import { logActivity, notifyRoleUsers } from '../lib/events.js';
 import { evaluateAchievements } from '../lib/gamification.js';
+import { syncEditorTaskForEpisode } from '../lib/tasks.js';
 import { config } from '../config.js';
 
 function probeMediaFile(absPath: string) {
@@ -258,6 +259,7 @@ export async function mediaRoutes(app: FastifyInstance) {
     });
 
     if (status === 'completed') {
+      syncEditorTaskForEpisode(id, { actorId: req.authUser!.id, notifyIfNewFootage: true });
       notifyRoleUsers(['producer', 'admin'], {
         eventType: 'footage.handover_completed',
         title: `Footage handover submitted for ${ep.code}`,
@@ -370,6 +372,7 @@ export async function mediaRoutes(app: FastifyInstance) {
        WHERE episode_id = ? AND task_type = 'ingest' AND status != 'done'`,
       id
     );
+    syncEditorTaskForEpisode(id, { actorId: req.authUser!.id, notifyIfNewFootage: true });
 
     const unlocked = evaluateAchievements(req.authUser!.organisation_id, req.authUser!.id);
     logActivity({
@@ -518,6 +521,10 @@ export async function mediaRoutes(app: FastifyInstance) {
       );
     }
 
+    if (['raw_camera', 'audio', 'screen_recording', 'graphics'].includes(parsed.data.asset_role)) {
+      syncEditorTaskForEpisode(parsed.data.episode_id, { actorId: req.authUser!.id, notifyIfNewFootage: true });
+    }
+
     logActivity({
       actorId: req.authUser!.id,
       action: 'media.registered',
@@ -620,6 +627,10 @@ export async function mediaRoutes(app: FastifyInstance) {
       meta.sha256
     );
 
+    if (['raw_camera', 'audio', 'screen_recording', 'graphics'].includes(assetRole)) {
+      syncEditorTaskForEpisode(episodeId, { actorId: req.authUser!.id, notifyIfNewFootage: true });
+    }
+
     logActivity({
       actorId: req.authUser!.id,
       action: 'media.uploaded',
@@ -684,19 +695,20 @@ export async function mediaRoutes(app: FastifyInstance) {
     return { ok: true, verification_status: 'backed_up' };
   });
 
-  // Secure Authenticated HTTP 206 Byte-Range Media Streamer (NEVER public!)
+  // Secure Authenticated HTTP 206 Byte-Range Media Streamer & Download (NEVER public!)
   app.get('/api/media/:id/stream', async (req, reply) => {
     const { id } = req.params as { id: string };
-    const q = req.query as { shareToken?: string; preferProxy?: string };
+    const q = req.query as { shareToken?: string; preferProxy?: string; download?: string };
 
     const asset = queryOne<{
       id: string;
       episode_id: string;
+      file_name: string;
       relative_path: string;
       mime_type: string | null;
       storage_location_id: string | null;
       proxy_asset_id: string | null;
-    }>(`SELECT id, episode_id, relative_path, mime_type, storage_location_id, proxy_asset_id FROM media_assets WHERE id = ?`, id);
+    }>(`SELECT id, episode_id, file_name, relative_path, mime_type, storage_location_id, proxy_asset_id FROM media_assets WHERE id = ?`, id);
     if (!asset) return reply.code(404).send({ error: 'Media asset not found' });
 
     const user = resolveAuthUser(req);
@@ -721,7 +733,7 @@ export async function mediaRoutes(app: FastifyInstance) {
     let targetAsset = asset;
     if (q.preferProxy === 'true' && asset.proxy_asset_id) {
       const p = queryOne<typeof asset>(
-        `SELECT id, episode_id, relative_path, mime_type, storage_location_id, proxy_asset_id FROM media_assets WHERE id = ?`,
+        `SELECT id, episode_id, file_name, relative_path, mime_type, storage_location_id, proxy_asset_id FROM media_assets WHERE id = ?`,
         asset.proxy_asset_id
       );
       if (p) targetAsset = p;
@@ -776,12 +788,17 @@ export async function mediaRoutes(app: FastifyInstance) {
       return reply;
     }
 
-    reply.raw.writeHead(200, {
+    const safeDownloadName = path.basename(targetAsset.file_name || absPath).replace(/["\r\n]/g, '_');
+    const headers: Record<string, string | number> = {
       'Content-Length': fileSize,
       'Content-Type': mime,
       'Accept-Ranges': 'bytes',
       'Cache-Control': 'private, max-age=60',
-    });
+    };
+    if (q.download === '1' || q.download === 'true') {
+      headers['Content-Disposition'] = `attachment; filename="${safeDownloadName}"`;
+    }
+    reply.raw.writeHead(200, headers);
     fs.createReadStream(absPath).pipe(reply.raw);
     return reply;
   });

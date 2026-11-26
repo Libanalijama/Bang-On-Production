@@ -1,7 +1,7 @@
 # Handover — Current Project State
 
-**Last Updated:** 2026-11-26 (v0.7.0 — Unslop Graphite Broadcast Studio Redesign across all pages, Geist + Geist Mono typography, Show Readiness Chart, Anodized Studio Rank Pass, and Bang On Crimson Broadcast Playhead; inspired by `unslop` by Damir Sokolovsky / `@heydamir`, CC BY 4.0)
-**Current Stage:** Stages 1–7 + v0.7.0 Unslop Graphite Studio Redesign Verified Passing (8/8 E2E Tests Green)
+**Last Updated:** 2026-11-26 (v0.8.0 — Strict Video-Only AI SEO + Fixed On-Demand Whisper Transcription, Automatic Editor Task Sync, Clear Open Pipeline Editing Flow, Editor Status Lock & Raw Media Downloads)
+**Current Stage:** Stages 1–7 + v0.8.0 Studio Workflow & Video-Only SEO Verified Passing (8/8 E2E Tests Green)
 
 ## What Is Built & Verified Working
 1. **Backend API (`apps/api`):**

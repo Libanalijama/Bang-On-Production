@@ -5,12 +5,14 @@ import {
   ArrowLeft,
   CheckCircle2,
   ClipboardCopy,
+  Download,
   FileAudio,
   FileText,
   FileVideo,
   FolderSymlink,
   HardDrive,
   Image as ImageIcon,
+  Lock,
   Scissors,
   ShieldCheck,
   Trash2,
@@ -76,7 +78,7 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
   const [pkgKeywords, setPkgKeywords] = useState('');
   const [generatingSeo, setGeneratingSeo] = useState(false);
   const [seoGrounding, setSeoGrounding] = useState<{
-    source: 'video_transcript' | 'episode_notes';
+    source: 'video_transcript';
     segmentCount: number;
     wordCount: number;
     videoFileName: string | null;
@@ -303,7 +305,7 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
           hashtags: string[];
           keywords: string[];
           groundedIn?: {
-            source: 'video_transcript' | 'episode_notes';
+            source: 'video_transcript';
             segmentCount: number;
             wordCount: number;
             videoFileName: string | null;
@@ -322,9 +324,9 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
       setSeoGrounding(s.groundedIn || null);
       playTone('success');
       setMsg(
-        s.groundedIn?.source === 'video_transcript'
-          ? `AI SEO generated from your video's spoken transcript (${s.groundedIn.wordCount.toLocaleString()} words analyzed) — review & save.`
-          : 'AI SEO generated from episode details — upload a video with speech for transcript-driven titles & real chapters.'
+        s.groundedIn
+          ? `SEO generated strictly from your video's speech (${s.groundedIn.wordCount.toLocaleString()} words analyzed) — review & save.`
+          : 'SEO generated from video transcript — review & save.'
       );
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : 'AI SEO generation failed');
@@ -705,26 +707,36 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
               </div>
               <div>
                 <label className="block text-[#A1A1A6] mb-1.5">Status</label>
-                <Select
-                  value={ep.status as string}
-                  onChange={(v) => updateEpisodePatch({ status: v })}
-                  className="w-full"
-                  options={[
-                    'footage_pending',
-                    'footage_received',
-                    'awaiting_assignment',
-                    'assigned',
-                    'editing',
-                    'awaiting_review',
-                    'revisions_required',
-                    'approved',
-                    'ready_to_publish',
-                    'scheduled',
-                    'published',
-                    'blocked',
-                    'on_hold',
-                  ].map((s) => ({ value: s, label: prettyStatus(s) }))}
-                />
+                {isProducer ? (
+                  <Select
+                    value={ep.status as string}
+                    onChange={(v) => updateEpisodePatch({ status: v })}
+                    className="w-full"
+                    options={[
+                      'footage_pending',
+                      'footage_received',
+                      'awaiting_assignment',
+                      'assigned',
+                      'editing',
+                      'awaiting_review',
+                      'revisions_required',
+                      'approved',
+                      'ready_to_publish',
+                      'scheduled',
+                      'published',
+                      'blocked',
+                      'on_hold',
+                    ].map((s) => ({ value: s, label: prettyStatus(s) }))}
+                  />
+                ) : (
+                  <div
+                    className="w-full h-9 px-3 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.08)] flex items-center justify-between gap-2 text-[13px] text-[#A1A1A6]"
+                    title="Episode status updates automatically as cuts are submitted and reviewed"
+                  >
+                    <span className="truncate text-[#EDEDED]">{prettyStatus(ep.status as string)}</span>
+                    <Lock className="w-3.5 h-3.5 text-[#606066] shrink-0" strokeWidth={1.5} />
+                  </div>
+                )}
               </div>
               <div>
                 <label className="block text-[#A1A1A6] mb-1.5">Deadline</label>
@@ -741,11 +753,14 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
               <label className="block text-[12px] text-[#A1A1A6] mb-1.5">Editing notes</label>
               <textarea
                 rows={4}
+                readOnly={!isProducer}
                 defaultValue={String(ep.editing_instructions || '')}
                 onBlur={(e) => {
-                  if (e.target.value !== ep.editing_instructions) updateEpisodePatch({ editing_instructions: e.target.value });
+                  if (isProducer && e.target.value !== ep.editing_instructions) {
+                    updateEpisodePatch({ editing_instructions: e.target.value });
+                  }
                 }}
-                className="w-full px-3 py-2.5 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[13px] text-[#EDEDED] focus:outline-none focus:border-[rgba(237,237,237,0.28)]"
+                className="w-full px-3 py-2.5 rounded-lg bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[13px] text-[#EDEDED] focus:outline-none focus:border-[rgba(237,237,237,0.28)] read-only:opacity-80 read-only:cursor-default"
               />
             </div>
           </div>
@@ -1038,6 +1053,14 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
                         <span className={`px-1.5 py-0.5 rounded border text-[10px] ${statusColor(m.verification_status as string)}`}>
                           {prettyStatus(m.verification_status as string)}
                         </span>
+                        <a
+                          href={`/api/media/${m.id}/stream?download=1`}
+                          download={m.file_name as string}
+                          className="p-1 text-[#85858B] hover:text-[#EDEDED] cursor-pointer transition-colors"
+                          title={`Download ${m.file_name as string}`}
+                        >
+                          <Download className="w-3.5 h-3.5" strokeWidth={1.5} />
+                        </a>
                         {canHandover && (
                           <button
                             type="button"
@@ -1086,6 +1109,13 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
                         </span>
                       </td>
                       <td className="py-3 text-right space-x-1.5">
+                        <a
+                          href={`/api/media/${m.id}/stream?download=1`}
+                          download={m.file_name as string}
+                          className="h-7 px-2.5 rounded-md btn-secondary text-[11px] inline-flex items-center gap-1 cursor-pointer align-middle"
+                        >
+                          <Download className="w-3 h-3 text-[#85858B]" strokeWidth={1.5} /> Download
+                        </a>
                         {Boolean(m.width) && !m.proxy_asset_id && (
                           <button
                             onClick={async () => {
@@ -1335,34 +1365,23 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
               </div>
               <button
                 type="button"
-                disabled={generatingSeo}
+                disabled={generatingSeo || !hasVideo}
+                title={hasVideo ? 'Transcribe video speech and write SEO strictly from what is spoken' : 'Upload a video first to generate video-grounded SEO'}
                 onClick={generateAiSeo}
-                className="h-8 px-3.5 rounded-lg btn-primary text-[12px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+                className="h-8 px-3.5 rounded-lg btn-primary text-[12px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
               >
                 <FileText className="w-3.5 h-3.5" strokeWidth={1.5} />
-                {generatingSeo ? 'Reading video...' : 'Generate SEO'}
+                {generatingSeo ? 'Transcribing video...' : 'Generate SEO'}
               </button>
             </div>
 
             {seoGrounding && (
-              <div
-                className={`px-3.5 py-2.5 rounded-lg border text-[12px] flex flex-wrap items-center justify-between gap-2 ${
-                  seoGrounding.source === 'video_transcript'
-                    ? 'bg-[#4CC38A]/10 border-[#4CC38A]/25 text-[#EDEDED]'
-                    : 'bg-[#E5A93B]/10 border-[#E5A93B]/25 text-[#EDEDED]'
-                }`}
-              >
+              <div className="px-3.5 py-2.5 rounded-lg border text-[12px] flex flex-wrap items-center justify-between gap-2 bg-[#4CC38A]/10 border-[#4CC38A]/25 text-[#EDEDED]">
                 <span>
-                  {seoGrounding.source === 'video_transcript' ? (
-                    <>
-                      <span className="font-medium">Video transcript analyzed:</span> {seoGrounding.wordCount.toLocaleString()} spoken words across{' '}
-                      {seoGrounding.segmentCount} segments
-                      {seoGrounding.videoFileName ? ` (${seoGrounding.videoFileName})` : ''}
-                      {seoGrounding.transcribedOnDemand ? ' · Transcribed automatically' : ''}
-                    </>
-                  ) : (
-                    <>No spoken transcript found yet — generated from episode title & notes.</>
-                  )}
+                  <span className="font-medium">Video transcript analyzed:</span> {seoGrounding.wordCount.toLocaleString()} spoken words across{' '}
+                  {seoGrounding.segmentCount} segments
+                  {seoGrounding.videoFileName ? ` (${seoGrounding.videoFileName})` : ''}
+                  {seoGrounding.transcribedOnDemand ? ' · Transcribed automatically' : ''}
                 </span>
                 {seoGrounding.detectedTopics.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">

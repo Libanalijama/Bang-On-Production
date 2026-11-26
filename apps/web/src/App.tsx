@@ -277,7 +277,7 @@ export function App() {
         )}
         {route.page === 'tasks' && <MyTasksPage user={user} onNavigate={navigate} />}
         {route.page === 'media' && <MediaLibraryPage user={user} onNavigate={navigate} />}
-        {route.page === 'editing' && <EditingPage onNavigate={navigate} />}
+        {route.page === 'editing' && <EditingPage user={user} onNavigate={navigate} />}
         {route.page === 'reviews' && (
           <ReviewsPage
             user={user}
