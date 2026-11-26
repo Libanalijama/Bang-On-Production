@@ -17,6 +17,7 @@
     "dev": "node scripts/dev.mjs",
     "build:web": "npm --workspace=apps/web run build",
     "build": "npm run typecheck && npm run build:web",
+    "desktop:build:mac": "bash scripts/build-mac-app.sh",
     "typecheck": "tsc -p apps/api/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
     "test": "tsx --test apps/api/src/tests/*.test.ts"
   },

@@ -2,6 +2,17 @@
 
 All notable changes to the Bang On Post-Production Management Platform are documented here.
 
+## [0.10.0] — 2026-11-26
+
+### Native macOS Desktop App (`Bang On Studio.app`) & Installable PWA
+- **Standalone Electron Desktop Application (`apps/desktop/`, `scripts/build-mac-app.sh`):**
+  - Packaged Bang On Studio as a native Apple Silicon macOS desktop app (`/Applications/Bang On Studio.app`, `com.bangon.studio`) with a custom Bang On Entertainment dark graphite + red power-emblem `.icns` icon.
+  - Auto-manages the local Fastify API server (`http://127.0.0.1:4000`) and Python AI Clip Factory / Whisper worker on launch (with full Homebrew/Node `PATH` enrichment so FFmpeg, Whisper, `llama-mtmd-cli` Qwen2.5-VL SEO, and `yt-dlp` work natively from Finder/Dock/Spotlight) and stops managed child services cleanly on Quit (`Cmd+Q`).
+  - Added a Graphite Broadcast splash/recovery screen (`splash.html`), a native macOS `Studio` menu bar (`Open Media / NAS Folder`, `Open AI Renders Folder`, `Open Desktop Logs`, `Restart Local Services`, `Connection Settings`), persistent window bounds, native download notifications, and built-in **Local Mac / Remote NAS Server** switcher (`settings.html`) ready for future NAS deployment.
+  - Added `npm run desktop:build:mac` using APFS staging (`~/.bangon-postprod-runtime/desktop-build`) to build, ad-hoc sign, and install `/Applications/Bang On Studio.app` cleanly without bloating exFAT storage.
+- **Installable Studio PWA (`apps/web/public/manifest.webmanifest`, `apps/web/public/icons/`, `apps/web/index.html`):**
+  - Added web app manifest, theme color (`#141415`), Apple touch icon, favicon, and 192px/512px icons so editors and team members can also install Bang On Studio via Chrome/Safari "Install App / Add to Dock".
+
 ## [0.9.0] — 2026-11-26
 
 ### Multimodal Video-Watching AI SEO (Qwen2.5-VL + Live YouTube Research) & Flexible Camera/Source Picker

@@ -27,9 +27,13 @@ npm run db:seed
 
 # Start API + Web UI + Local Media Worker
 npm run dev
+
+# Build & install native macOS Desktop App (/Applications/Bang On Studio.app)
+npm run desktop:build:mac
 ```
 
-- **Web App:** `http://localhost:5173` (or built server on `http://localhost:4000`)
+- **Desktop App (macOS):** `/Applications/Bang On Studio.app` (auto-starts local API + AI Clip Factory worker; also supports connecting to a future studio NAS/server via `Studio → Connection Settings`)
+- **Web App / PWA:** `http://localhost:5173` (or built server on `http://localhost:4000` with "Install App / Add to Dock" support)
 - **API:** `http://localhost:4000/api`
 
 ## Persistent Documentation Map

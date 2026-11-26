@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Studio Connection Settings</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        background: #141415;
+        color: #EDEDED;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+        padding: 22px 24px;
+        -webkit-font-smoothing: antialiased;
+      }
+      h1 { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+      .sub { font-size: 12px; color: #9A9AA3; margin-bottom: 18px; }
+      .field { margin-bottom: 15px; }
+      label { display: block; font-size: 12px; font-weight: 500; color: #C4C4CC; margin-bottom: 6px; }
+      select, input[type="text"] {
+        width: 100%;
+        background: #1D1D20;
+        border: 1px solid #2E2E35;
+        color: #F4F4F5;
+        border-radius: 8px;
+        padding: 9px 11px;
+        font-size: 13px;
+        outline: none;
+      }
+      select:focus, input[type="text"]:focus { border-color: #E6252B; }
+      .row { display: flex; gap: 8px; }
+      .row input { flex: 1; }
+      .hint { font-size: 11px; color: #7C7C85; margin-top: 5px; line-height: 1.4; }
+      .footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 20px;
+        padding-top: 14px;
+        border-top: 1px solid #242429;
+      }
+      button {
+        border: 1px solid #2F2F36;
+        background: #222226;
+        color: #F4F4F5;
+        font-size: 12px;
+        font-weight: 500;
+        padding: 8px 14px;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      button:hover { background: #2C2C32; }
+      button.primary { background: #E6252B; border-color: #E6252B; color: #FFF; }
+      button.primary:hover { background: #CC1C22; }
+      .hidden { display: none; }
+    </style>
+  </head>
+  <body>
+    <h1>Studio Connection</h1>
+    <p class="sub">Run locally on this Mac or connect to your Bang On NAS / team studio server.</p>
+
+    <div class="field">
+      <label for="mode">Connection Mode</label>
+      <select id="mode">
+        <option value="local">Local Mac Studio (auto-starts API + AI Clip Factory)</option>
+        <option value="remote">Remote Studio / NAS Server (shared team hub)</option>
+      </select>
+    </div>
+
+    <div class="field" id="localFields">
+      <label for="repoDir">Studio Project Folder</label>
+      <div class="row">
+        <input id="repoDir" type="text" placeholder="/Volumes/PortableSSD/Bang on post production" />
+        <button type="button" id="btnBrowse">Browse…</button>
+      </div>
+      <p class="hint">Contains the Bang On API, built web app, and Python AI Clip Factory worker.</p>
+    </div>
+
+    <div class="field hidden" id="remoteFields">
+      <label for="remoteUrl">Remote Studio Server URL</label>
+      <input id="remoteUrl" type="text" placeholder="http://192.168.1.50:4000 or https://studio.bangon.tv" />
+      <p class="hint">When your NAS / studio server is set up, every editor's desktop app connects here.</p>
+    </div>
+
+    <div class="footer">
+      <button type="button" id="btnCancel">Cancel</button>
+      <button type="button" class="primary" id="btnSave">Save &amp; Reconnect</button>
+    </div>
+
+    <script>
+      const modeEl = document.getElementById('mode');
+      const repoDirEl = document.getElementById('repoDir');
+      const remoteUrlEl = document.getElementById('remoteUrl');
+      const localFields = document.getElementById('localFields');
+      const remoteFields = document.getElementById('remoteFields');
+
+      function syncVisibility() {
+        const isRemote = modeEl.value === 'remote';
+        localFields.classList.toggle('hidden', isRemote);
+        remoteFields.classList.toggle('hidden', !isRemote);
+      }
+
+      modeEl.addEventListener('change', syncVisibility);
+
+      (async () => {
+        const cfg = await window.bangOnDesktop?.getConfig();
+        if (cfg) {
+          modeEl.value = cfg.serverMode === 'remote' ? 'remote' : 'local';
+          repoDirEl.value = cfg.repoDir || '';
+          remoteUrlEl.value = cfg.remoteUrl || '';
+          syncVisibility();
+        }
+      })();
+
+      document.getElementById('btnBrowse').addEventListener('click', async () => {
+        const chosen = await window.bangOnDesktop?.chooseStudioFolder();
+        if (chosen) repoDirEl.value = chosen;
+      });
+
+      document.getElementById('btnCancel').addEventListener('click', () => {
+        window.bangOnDesktop?.closeSettings();
+      });
+
+      document.getElementById('btnSave').addEventListener('click', async () => {
+        await window.bangOnDesktop?.saveConfig({
+          serverMode: modeEl.value,
+          repoDir: repoDirEl.value.trim(),
+          remoteUrl: remoteUrlEl.value.trim(),
+        });
+        window.bangOnDesktop?.closeSettings();
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bang On Studio</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body {
+        width: 100%;
+        height: 100%;
+        background: #141415;
+        color: #EDEDED;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        overflow: hidden;
+        user-select: none;
+      }
+      .shell {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background:
+          radial-gradient(640px 420px at 50% 42%, rgba(230, 37, 43, 0.11), transparent 68%),
+          #141415;
+      }
+      .card {
+        width: 100%;
+        max-width: 460px;
+        padding: 36px 32px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 18px;
+      }
+      .emblem {
+        width: 78px;
+        height: 78px;
+        border-radius: 20px;
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), 0 0 36px rgba(230, 37, 43, 0.22);
+      }
+      .title {
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        color: #F4F4F5;
+      }
+      .subtitle {
+        font-size: 13px;
+        color: #9A9AA3;
+        margin-top: -10px;
+      }
+      .status-row {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 16px;
+        border-radius: 999px;
+        background: #1B1B1E;
+        border: 1px solid #2A2A2F;
+        font-size: 13px;
+        color: #D4D4D8;
+      }
+      .spinner {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        border: 2px solid #35353C;
+        border-top-color: #E6252B;
+        animation: spin 0.75s linear infinite;
+        flex-shrink: 0;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .error-box {
+        display: none;
+        width: 100%;
+        text-align: left;
+        background: #1B1718;
+        border: 1px solid rgba(230, 37, 43, 0.38);
+        border-radius: 12px;
+        padding: 16px;
+        gap: 12px;
+        flex-direction: column;
+      }
+      .error-box.visible { display: flex; }
+      .error-title {
+        font-size: 13px;
+        font-weight: 600;
+        color: #FCA5A5;
+      }
+      .error-detail {
+        font-size: 12px;
+        line-height: 1.5;
+        color: #D4D4D8;
+        word-break: break-word;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 4px;
+      }
+      button {
+        appearance: none;
+        border: 1px solid #2F2F36;
+        background: #222226;
+        color: #F4F4F5;
+        font-size: 12px;
+        font-weight: 500;
+        padding: 8px 13px;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease;
+      }
+      button:hover { background: #2A2A30; border-color: #40404A; }
+      button.primary {
+        background: #E6252B;
+        border-color: #E6252B;
+        color: #FFFFFF;
+      }
+      button.primary:hover { background: #CF1D23; }
+      .meta {
+        font-size: 11px;
+        color: #6B6B74;
+        margin-top: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <div class="card">
+        <img class="emblem" src="./assets/icon.png" alt="Bang On Studio" />
+        <div class="title">Bang On Studio</div>
+        <div class="subtitle">Post-Production · AI Clip Factory · Multimodal SEO</div>
+
+        <div class="status-row" id="statusRow">
+          <div class="spinner" id="spinner"></div>
+          <span id="statusText">Starting studio services…</span>
+        </div>
+
+        <div class="error-box" id="errorBox">
+          <div class="error-title" id="errorTitle">Unable to connect to studio</div>
+          <div class="error-detail" id="errorDetail"></div>
+          <div class="actions">
+            <button class="primary" id="btnRetry">Retry</button>
+            <button id="btnFolder">Locate Studio Folder…</button>
+            <button id="btnLogs">Open Logs</button>
+          </div>
+        </div>
+
+        <div class="meta" id="metaLine">Local Studio Engine · Port 4000</div>
+      </div>
+    </div>
+
+    <script>
+      const statusRow = document.getElementById('statusRow');
+      const statusText = document.getElementById('statusText');
+      const errorBox = document.getElementById('errorBox');
+      const errorTitle = document.getElementById('errorTitle');
+      const errorDetail = document.getElementById('errorDetail');
+      const metaLine = document.getElementById('metaLine');
+
+      function applyStatus(payload) {
+        if (!payload) return;
+        if (payload.meta) metaLine.textContent = payload.meta;
+        if (payload.error) {
+          statusRow.style.display = 'none';
+          errorBox.classList.add('visible');
+          errorTitle.textContent = payload.message || 'Studio could not start';
+          errorDetail.textContent = payload.error;
+        } else {
+          errorBox.classList.remove('visible');
+          statusRow.style.display = 'inline-flex';
+          statusText.textContent = payload.message || 'Starting studio services…';
+        }
+      }
+
+      if (window.bangOnDesktop) {
+        window.bangOnDesktop.onStatus(applyStatus);
+      }
+
+      document.getElementById('btnRetry').addEventListener('click', () => {
+        applyStatus({ message: 'Retrying studio startup…' });
+        window.bangOnDesktop?.retryBoot();
+      });
+
+      document.getElementById('btnFolder').addEventListener('click', async () => {
+        const chosen = await window.bangOnDesktop?.chooseStudioFolder();
+        if (chosen) {
+          applyStatus({ message: 'Starting studio from selected folder…' });
+          window.bangOnDesktop?.retryBoot();
+        }
+      });
+
+      document.getElementById('btnLogs').addEventListener('click', () => {
+        window.bangOnDesktop?.openLogsFolder();
+      });
+    </script>
+  </body>
+</html>

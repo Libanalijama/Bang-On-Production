@@ -1,7 +1,7 @@
 # Handover — Current Project State
 
-**Last Updated:** 2026-11-26 (v0.9.0 — Multimodal Video-Watching AI SEO via `ggml-org/llama.cpp` + `Qwen2.5-VL-7B-Instruct` on Apple Metal + Live `yt-dlp` YouTube Research, Choose/Custom Camera Source Picker & GitHub Remote Sync)
-**Current Stage:** Stages 1–7 + v0.9.0 Multimodal Vision SEO & Full Studio Verified Passing (8/8 E2E Tests Green)
+**Last Updated:** 2026-11-26 (v0.10.0 — Native macOS Desktop App `/Applications/Bang On Studio.app` with Auto-Managed API + AI Worker, Local/NAS Connection Switcher & Installable PWA)
+**Current Stage:** Stages 1–7 + v0.10.0 Native Desktop App & Multimodal Vision SEO Verified Passing (8/8 E2E Tests Green)
 
 ## What Is Built & Verified Working
 1. **Backend API (`apps/api`):**
@@ -18,8 +18,9 @@
 5. **Verified Tests (`npm test`):** All 7 E2E tests (Tests 1–7) passed on Apple M4 with real FFmpeg synthesis & real Python worker execution.
 
 ## How to Run Locally Right Now
-- **Option A (One-click macOS):** Double-click `Start Post Production.command` → opens `http://127.0.0.1:4000` (with built UI, API, SQLite DB, and live Media Worker).
-- **Option B (Developer hot-reload):** `npm run dev` → Web on `http://localhost:5173`, API on `http://127.0.0.1:4000`, Worker polling in terminal.
+- **Option A (Native Mac App — Recommended):** Open **`/Applications/Bang On Studio.app`** (from Applications, Spotlight, or Dock) → automatically starts the local API (`:4000`) + AI Clip Factory worker and opens the native desktop window (supports `Studio → Connection Settings` for future NAS/remote server). Rebuild anytime via `npm run desktop:build:mac`.
+- **Option B (Browser / One-click Script):** Double-click `Start Post Production.command` → opens `http://127.0.0.1:4000` (also supports browser "Install App / Add to Dock" via PWA manifest).
+- **Option C (Developer hot-reload):** `npm run dev` → Web on `http://localhost:5173`, API on `http://127.0.0.1:4000`, Worker polling in terminal.
 - **Dev Login:** `liban@bangon.tv` / `BangOn2026!` (plus quick role-switcher on login screen).
 
 ## Recommended Next Upgrades (Prioritized)

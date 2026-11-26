@@ -35,3 +35,9 @@ Thumbs.db
 # Logs
 *.log
 npm-debug.log*
+
+# Desktop app build outputs
+apps/desktop/out/
+apps/desktop/release/
+*.dmg
+*.icns.tmp/

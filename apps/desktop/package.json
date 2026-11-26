@@ -1,0 +1,13 @@
+{
+  "name": "bang-on-studio-desktop",
+  "productName": "Bang On Studio",
+  "version": "0.10.0",
+  "description": "Bang On Entertainment Post-Production Studio — Native macOS & Windows Desktop App",
+  "private": true,
+  "type": "module",
+  "main": "main.mjs",
+  "author": "Bang On Entertainment",
+  "scripts": {
+    "start": "electron ."
+  }
+}
