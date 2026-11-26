@@ -582,6 +582,147 @@ def derive_clean_clip_title(best_sentence: str, fallback_text: str) -> str:
     return title or "Highlight Moment"
 
 
+STOPWORDS = {
+    "the", "and", "that", "this", "with", "for", "you", "your", "are", "was", "were", "have", "has", "had",
+    "not", "but", "what", "when", "where", "who", "how", "from", "into", "about", "they", "them", "their",
+    "just", "like", "really", "very", "going", "know", "think", "actually", "basically", "okay", "yeah", "well",
+    "then", "than", "also", "because", "there", "here", "been", "being", "will", "would", "could", "should",
+}
+RAMBLE_PATTERNS = re.compile(
+    r"\b(um+|uh+|let me see|hold on|where was i|wait a second|anyway|moving on|like i said|sort of thing|kind of thing|you know what i mean)\b",
+    re.IGNORECASE,
+)
+
+
+def extract_keywords(text: str) -> set[str]:
+    words = re.findall(r"[a-z]{4,}", text.lower())
+    return {w for w in words if w not in STOPWORDS}
+
+
+def assemble_smart_story_beats(
+    sub_segs: list[dict[str, Any]],
+    median_db: float,
+    local_db_at: Any,
+    max_final_dur: float = 48.0,
+) -> tuple[list[dict[str, Any]], float, int]:
+    """
+    Smart Multi-Segment Retention Editor (NOT forced single continuous take!):
+    Scores each sentence inside a broader story arc for hook/insight value, topic cohesion,
+    vocal energy, and ramble/filler drag. Skips boring middle tangents & dead pauses to stitch
+    together punchy Setup -> Core Insight -> Payoff beats!
+    Returns (beats_list, total_assembled_dur, skipped_seconds_count).
+    """
+    if not sub_segs:
+        return [], 0.0, 0
+
+    raw_span = float(sub_segs[-1]["end_seconds"]) - float(sub_segs[0]["start_seconds"])
+    # Score every sentence individually
+    scored: list[dict[str, Any]] = []
+    for idx, s in enumerate(sub_segs):
+        s0 = float(s["start_seconds"])
+        s1 = float(s["end_seconds"])
+        txt = str(s.get("text") or "").strip()
+        boost = local_db_at(s0, s1) - median_db
+        base_sc, reasons = score_sentence_hook_power(txt, boost)
+        if RAMBLE_PATTERNS.search(txt):
+            base_sc -= 22
+        if boost < -5.0:
+            base_sc -= 10
+        if len(txt.split()) <= 3:
+            base_sc -= 10
+        kw = extract_keywords(txt)
+        if len(kw) <= 2 and len(txt.split()) >= 6:
+            base_sc -= 12  # Filler-heavy sentence with almost no concrete topic nouns/verbs
+        scored.append({
+            "idx": idx,
+            "start": s0,
+            "end": s1,
+            "dur": max(0.3, s1 - s0),
+            "text": txt,
+            "score": base_sc,
+            "reasons": reasons,
+            "kw": kw,
+        })
+
+    # Identify core topic keywords from top 2 highest-impact sentences
+    top_for_topic = sorted(scored, key=lambda x: x["score"], reverse=True)[:2]
+    core_kw: set[str] = set()
+    for t in top_for_topic:
+        core_kw |= t["kw"]
+
+    # Add topic-cohesion bonus / off-topic penalty
+    for item in scored:
+        overlap = len(item["kw"] & core_kw)
+        if overlap >= 2:
+            item["score"] += 12
+        elif overlap == 1:
+            item["score"] += 5
+        elif len(item["kw"]) >= 4 and core_kw:
+            item["score"] -= 8  # Likely off-topic tangent!
+
+    # Decide which sentences to keep:
+    # For very short arcs (<= 16s or < 3 sentences), keep tight continuous flow (trimming only obvious dead filler opener)
+    kept_indices: set[int] = set()
+    if raw_span <= 16.0 or len(scored) < 3:
+        start_i = 0
+        while start_i < len(scored) - 1 and scored[start_i]["score"] < 42 and WEAK_OPENER_RE.match(scored[start_i]["text"]):
+            start_i += 1
+        kept_indices = set(range(start_i, len(scored)))
+    else:
+        # Multi-segment smart curation! Skips boring middle tangents, ramble & dead pauses to stitch Setup -> Core -> Payoff.
+        setup_pool = scored[: min(3, max(1, len(scored) - 2))]
+        best_setup = max(setup_pool, key=lambda x: x["score"])
+        kept_indices.add(best_setup["idx"])
+
+        payoff_pool = scored[max(best_setup["idx"] + 1, len(scored) - 3) :]
+        best_payoff = max(
+            payoff_pool,
+            key=lambda x: x["score"] + (14 if any(re.search(p, x["text"], re.IGNORECASE) for p in PAYOFF_PATTERNS) else 0),
+        )
+        kept_indices.add(best_payoff["idx"])
+
+        # Add highest-value interior sentences (never dragging in obvious filler/ramble) until ideal retention length
+        cur_dur = sum(scored[i]["dur"] for i in kept_indices)
+        interior = [x for x in scored if x["idx"] not in kept_indices and best_setup["idx"] <= x["idx"] <= best_payoff["idx"]]
+        interior.sort(key=lambda x: x["score"], reverse=True)
+        for item in interior:
+            if cur_dur + item["dur"] > max_final_dur:
+                continue
+            is_filler = item["score"] < 42 or bool(RAMBLE_PATTERNS.search(item["text"]))
+            if is_filler:
+                continue
+            if item["score"] >= 50 or cur_dur < 18.0:
+                kept_indices.add(item["idx"])
+                cur_dur += item["dur"]
+
+    ordered = [scored[i] for i in sorted(kept_indices)]
+    # Merge adjacent kept sentences (gap <= 1.3s) into clean continuous video beats; larger gaps become smart jump-cuts!
+    beats: list[dict[str, Any]] = []
+    for item in ordered:
+        if beats and (item["start"] - beats[-1]["end"]) <= 1.35:
+            beats[-1]["end"] = round(item["end"], 2)
+            beats[-1]["text"] = (beats[-1]["text"] + " " + item["text"]).strip()
+        else:
+            beats.append({
+                "id": f"beat-{len(beats) + 1}",
+                "start": round(item["start"], 2),
+                "end": round(item["end"], 2),
+                "role": "setup" if not beats else "core",
+                "text": item["text"],
+                "enabled": True,
+            })
+
+    if len(beats) >= 2:
+        beats[0]["role"] = "setup"
+        beats[-1]["role"] = "payoff"
+    elif len(beats) == 1:
+        beats[0]["role"] = "core"
+
+    assembled_dur = round(sum(max(0.5, b["end"] - b["start"]) for b in beats), 2)
+    skipped_sec = max(0, int(round(raw_span - assembled_dur)))
+    return beats, assembled_dur, skipped_sec
+
+
 def build_semantic_candidate_windows(
     segments: list[dict[str, Any]],
     duration: float,
@@ -589,29 +730,28 @@ def build_semantic_candidate_windows(
     max_dur: float,
 ) -> list[dict[str, Any]]:
     """
-    Build variable-length, sentence-aligned candidate moments from the real transcript.
-    Never cuts mid-sentence and never forces uniform 58s blocks!
+    Build variable-length, sentence-aligned candidate story arcs from the real transcript.
+    Includes wider arcs (up to 78s) so Smart Jump-Cut Assembly can trim tangents & dead air
+    into crisp 18s–48s high-retention multi-segment edits!
     """
     if not segments:
         return []
 
     eff_min = min(min_dur, max(6.0, duration * 0.4))
-    eff_max = min(max_dur, max(eff_min + 4.0, duration))
+    eff_max = max(max_dur, min(82.0, duration))
 
     windows: list[dict[str, Any]] = []
     n = len(segments)
     for i in range(n):
         t0 = float(segments[i]["start_seconds"])
-        # Prefer starting after a natural boundary (index 0, pause > 0.45s, or strong hook sentence)
         prev_gap = (t0 - float(segments[i - 1]["end_seconds"])) if i > 0 else 9.0
         opener_score, _ = score_sentence_hook_power(str(segments[i].get("text") or ""))
         if i > 0 and prev_gap < 0.35 and opener_score < 58:
             continue
 
-        # Try natural target lengths (short ~20s, medium ~32s, full ~46s) ending cleanly on sentence boundaries
         chosen_ends: set[int] = set()
-        for target_span in (20.0, 32.0, 46.0):
-            if target_span > eff_max + 4:
+        for target_span in (22.0, 38.0, 66.0):
+            if target_span > eff_max + 6:
                 continue
             best_j = None
             best_diff = 999.0
@@ -622,7 +762,6 @@ def build_semantic_candidate_windows(
                     continue
                 if span > eff_max:
                     break
-                # Reward ending on a sentence boundary / pause
                 txt_j = str(segments[j].get("text") or "").strip()
                 nxt_gap = (float(segments[j + 1]["start_seconds"]) - t1) if (j + 1 < n) else 2.0
                 boundary_bonus = 2.5 if (re.search(r"[.!?]$", txt_j) or nxt_gap > 0.5) else 0.0
@@ -639,7 +778,6 @@ def build_semantic_candidate_windows(
                     "segments": sub,
                 })
 
-    # If the video is very short (< min_dur) and yielded 0 windows, include the whole spoken arc cleanly
     if not windows and segments:
         t0 = round(float(segments[0]["start_seconds"]), 2)
         t1 = round(float(segments[-1]["end_seconds"]), 2)
@@ -788,32 +926,40 @@ def handle_detect_highlights(job_id: str, context: dict[str, Any]) -> dict[str, 
                 "target_platforms": ["youtube_shorts", "tiktok", "instagram_reels"],
             })
 
-    # 2. Grounded Real-Transcript Psychology + Acoustic + Visual Peak Engine
+    # 2. Grounded Real-Transcript Psychology + Multi-Segment Smart Jump-Cut + Acoustic/Visual Engine
     if not scored_candidates and segments:
         raw_windows = build_semantic_candidate_windows(segments, duration, min_dur, max_dur)
         for win in raw_windows:
-            t0, t1 = win["start"], win["end"]
-            span = max(1.0, t1 - t0)
             sub_segs = win["segments"]
-            full_text = " ".join(str(s.get("text") or "") for s in sub_segs).strip()
+            beats, assembled_dur, skipped_sec = assemble_smart_story_beats(sub_segs, median_db, local_db_at, max_final_dur=min(52.0, max_dur))
+            if not beats or assembled_dur < 4.0:
+                continue
+
+            t0 = beats[0]["start"]
+            t1 = beats[-1]["end"]
+            span = max(1.0, assembled_dur)
+            kept_segs = [
+                s for s in sub_segs
+                if any(float(s["end_seconds"]) > b["start"] + 0.05 and float(s["start_seconds"]) < b["end"] - 0.05 for b in beats)
+            ] or sub_segs
+            full_text = " ".join(b["text"] for b in beats).strip()
             words_list = full_text.split()
             wpm = (len(words_list) / span) * 60.0
 
             # Pillar 1: Natural Opening Hook Score
-            first_seg = sub_segs[0]
+            first_seg = kept_segs[0]
             first_db_boost = local_db_at(float(first_seg["start_seconds"]), float(first_seg["end_seconds"])) - median_db
             opener_score, opener_reasons = score_sentence_hook_power(str(first_seg.get("text") or ""), first_db_boost)
 
-            # Pillar 2: Scan mid/climax sentences for Cold-Open Hook-First Reordering!
+            # Pillar 2: Scan mid/climax sentences inside kept beats for Cold-Open Hook-First Reordering!
             best_peak_seg = first_seg
             best_peak_score = opener_score
             best_peak_reasons = list(opener_reasons)
-            for s in sub_segs[1:]:
+            for s in kept_segs[1:]:
                 s0 = float(s["start_seconds"])
                 s1 = float(s["end_seconds"])
                 sdur = s1 - s0
-                rel_pos = (s0 - t0) / span
-                if 1.8 <= sdur <= 5.5 and 0.15 <= rel_pos <= 0.90:
+                if 1.8 <= sdur <= 5.5 and s0 >= t0 + 3.0:
                     boost = local_db_at(s0, s1) - median_db
                     sc, rsn = score_sentence_hook_power(str(s.get("text") or ""), boost)
                     if sc > best_peak_score:
@@ -848,11 +994,12 @@ def handle_detect_highlights(job_id: str, context: dict[str, Any]) -> dict[str, 
             dynamic_range = max(0.0, peak_db - avg_db)
             audio_score = int(max(35, min(97, round(55 + (avg_db - median_db) * 3.5 + dynamic_range * 4.0))))
 
-            # Pillar 4: Story Arc & Payoff Completeness
-            last_txt = str(sub_segs[-1].get("text") or "").strip()
+            # Pillar 4: Story Arc & Payoff Completeness (rewards clean smart jump-cut tightening!)
+            last_txt = str(kept_segs[-1].get("text") or "").strip()
             has_payoff = any(re.search(p, last_txt, re.IGNORECASE) for p in PAYOFF_PATTERNS)
             unique_ratio = len(set(w.lower() for w in words_list)) / max(1, len(words_list))
-            story_score = int(max(40, min(96, round(58 + (16 if has_payoff else 0) + (14 if len(sub_segs) >= 3 else 4) + unique_ratio * 15))))
+            jump_cut_bonus = 6 if (len(beats) >= 2 and skipped_sec >= 3) else 0
+            story_score = int(max(40, min(98, round(58 + (16 if has_payoff else 0) + (14 if len(kept_segs) >= 3 else 4) + unique_ratio * 15 + jump_cut_bonus))))
 
             # Pillar 5: Pacing (WPM sweet spot 135–210) & Visual Dynamics
             if 130 <= wpm <= 215:
@@ -877,11 +1024,13 @@ def handle_detect_highlights(job_id: str, context: dict[str, Any]) -> dict[str, 
             title = derive_clean_clip_title(str(best_peak_seg.get("text") or ""), full_text)
             why_bits = list(dict.fromkeys(best_peak_reasons))
             if hook_segment:
-                why_bits.insert(0, f"cold-open tease from {hook_segment['start']:.1f}s")
+                why_bits.insert(0, f"cold-open hook from {hook_segment['start']:.1f}s")
+            if len(beats) >= 2 and skipped_sec >= 2:
+                why_bits.append(f"{len(beats)} smart cuts (skipped {skipped_sec}s filler)")
             if has_payoff:
                 why_bits.append("complete payoff ending")
             rationale = (
-                f"{span:.0f}s standalone moment ({int(round(wpm))} WPM, peak {peak_db:.1f} dB): "
+                f"{span:.0f}s story edit ({int(round(wpm))} WPM, peak {peak_db:.1f} dB): "
                 + (", ".join(why_bits) if why_bits else "clear spoken delivery & energy")
                 + "."
             )
@@ -904,12 +1053,15 @@ def handle_detect_highlights(job_id: str, context: dict[str, Any]) -> dict[str, 
                     "sceneCuts": cuts_in_win,
                     "hookFirst": bool(hook_segment),
                     "hookSegment": hook_segment,
+                    "beatCount": len(beats),
+                    "skippedFillerSec": skipped_sec,
                     "qualityBar": quality_bar,
-                    "provider": "bangon_psychology_whisper_v2",
+                    "provider": "bangon_psychology_whisper_v3",
                 },
                 "timeline_config": {
                     "version": 2,
                     "hookSegment": hook_segment,
+                    "segments": beats,
                     "captionsEnabled": True,
                     "captionStyle": {"position": "bottom", "fontSize": 56, "style": "karaoke_pop", "highlightColor": "#FACC15"},
                     "overlays": [],
@@ -1335,13 +1487,17 @@ def build_pillow_caption_stream(
             step = hook_duration / max(1, len(toks))
             add_bursts([{"word": t, "start": i * step, "end": (i + 1) * step} for i, t in enumerate(toks)], 0.0, 0.0, hook_duration, True)
 
-    # 2. Main Clip Captions
-    main_dur = max(0.5, clip_end - clip_start)
+    # 2. Main Clip Captions (supports both single continuous clips AND multi-segment jump-cut beats!)
+    main_beats = [
+        b for b in (timeline.get("segments") or [])
+        if isinstance(b, dict) and b.get("enabled", True) and float(b.get("end", 0)) > float(b.get("start", 0)) + 0.3
+    ]
+    main_dur = sum(float(b["end"]) - float(b["start"]) for b in main_beats) if main_beats else max(0.5, clip_end - clip_start)
     if edited_captions:
         for item in edited_captions:
             s0 = max(0.0, float(item.get("start_seconds", 0)))
             s1 = max(s0 + 0.1, float(item.get("end_seconds", s0 + 2.0)))
-            if s0 >= clip_start - 0.5 and s1 <= clip_end + 1.0 and clip_start > 5.0:
+            if s0 >= clip_start - 0.5 and s1 <= clip_end + 1.0 and clip_start > 5.0 and not main_beats:
                 s0 = max(0.0, s0 - clip_start)
                 s1 = min(main_dur, s1 - clip_start)
             text = str(item.get("text") or "").replace("\n", " ").strip()
@@ -1350,6 +1506,16 @@ def build_pillow_caption_stream(
             toks = text.split()
             step = max(0.08, (s1 - s0) / max(1, len(toks)))
             add_bursts([{"word": tk, "start": s0 + idx * step, "end": s0 + (idx + 1) * step} for idx, tk in enumerate(toks)], 0.0, hook_duration, total_dur, False)
+    elif main_beats:
+        beat_cursor = hook_duration
+        for b in main_beats:
+            bs = float(b["start"])
+            be = float(b["end"])
+            bd = max(0.3, be - bs)
+            bw = words_in_window(bs, be)
+            if bw:
+                add_bursts(bw, bs, beat_cursor, beat_cursor + bd, False)
+            beat_cursor += bd
     else:
         mw = words_in_window(clip_start, clip_end)
         if mw:
@@ -1758,7 +1924,7 @@ def handle_render_clip(job_id: str, context: dict[str, Any]) -> dict[str, Any]:
     report_progress(job_id, 15, "tracking_faces_and_framing")
     face_info = analyze_clip_faces(src_path, start_sec, end_sec, max(2, src_meta["width"]), max(2, src_meta["height"]))
 
-    # Optional Cold-Open Hook Tease spliced at 0:00!
+    # Build exact ordered list of source video/audio beats to stitch: [optional Cold-Open Hook] + [smart jump-cut beats OR single main clip]
     hook_seg = timeline.get("hookSegment") or {}
     use_hook = bool(
         hook_seg.get("enabled")
@@ -1767,7 +1933,23 @@ def handle_render_clip(job_id: str, context: dict[str, Any]) -> dict[str, Any]:
     )
     hook_start = max(0.0, float(hook_seg.get("start", 0))) if use_hook else 0.0
     hook_dur = max(0.0, min(8.0, float(hook_seg.get("end", 0)) - hook_start)) if use_hook else 0.0
-    total_out_dur = clip_dur + hook_dur
+
+    raw_beats = [
+        b for b in (timeline.get("segments") or [])
+        if isinstance(b, dict) and b.get("enabled", True) and float(b.get("end", 0)) > float(b.get("start", 0)) + 0.3
+    ]
+    stitch_slices: list[tuple[float, float]] = []
+    if use_hook:
+        stitch_slices.append((hook_start, hook_dur))
+    if raw_beats:
+        for b in raw_beats[:12]:
+            bs = max(0.0, min(src_meta["duration_seconds"] - 0.2, float(b["start"])))
+            be = max(bs + 0.3, min(src_meta["duration_seconds"], float(b["end"])))
+            stitch_slices.append((bs, be - bs))
+    else:
+        stitch_slices.append((start_sec, clip_dur))
+
+    total_out_dur = max(1.0, sum(d for _, d in stitch_slices))
 
     out_stem = f"clip_{clip_id}_{int(time.time())}"
     out_mp4 = RENDER_OUTPUT_DIR / f"{out_stem}.mp4"
@@ -1813,24 +1995,31 @@ def handle_render_clip(job_id: str, context: dict[str, Any]) -> dict[str, Any]:
                 hook_dur,
             )
 
-        # Build FFmpeg inputs list & filtergraph dynamically!
+        # Build FFmpeg inputs list & multi-segment concat dynamically!
         inputs: list[str] = []
         chains: list[str] = []
         next_in = 0
 
-        if use_hook:
-            # Input 0 = Cold-open hook, Input 1 = Main clip
-            inputs.extend(["-ss", f"{hook_start:.3f}", "-t", f"{hook_dur:.3f}", "-i", str(src_path)])
-            inputs.extend(["-ss", f"{start_sec:.3f}", "-t", f"{clip_dur:.3f}", "-i", str(src_path)])
-            next_in = 2
+        if len(stitch_slices) > 1:
+            concat_pairs: list[str] = []
+            for si, (s_start, s_dur) in enumerate(stitch_slices):
+                inputs.extend(["-ss", f"{s_start:.3f}", "-t", f"{s_dur:.3f}", "-i", str(src_path)])
+                chains.append(f"[{si}:v]setpts=PTS-STARTPTS[vs{si}]")
+                if has_src_audio:
+                    chains.append(f"[{si}:a]asetpts=PTS-STARTPTS[as{si}]")
+                    concat_pairs.append(f"[vs{si}][as{si}]")
+                else:
+                    concat_pairs.append(f"[vs{si}]")
+            next_in = len(stitch_slices)
             if has_src_audio:
-                chains.append("[0:v]setpts=PTS-STARTPTS[vh];[0:a]asetpts=PTS-STARTPTS[ah];[1:v]setpts=PTS-STARTPTS[vm];[1:a]asetpts=PTS-STARTPTS[am];[vh][ah][vm][am]concat=n=2:v=1:a=1[vsrc][asrc]")
+                chains.append(f"{''.join(concat_pairs)}concat=n={next_in}:v=1:a=1[vsrc][asrc]")
                 audio_label = "[asrc]"
             else:
-                chains.append("[0:v]setpts=PTS-STARTPTS[vh];[1:v]setpts=PTS-STARTPTS[vm];[vh][vm]concat=n=2:v=1:a=0[vsrc]")
+                chains.append(f"{''.join(concat_pairs)}concat=n={next_in}:v=1:a=0[vsrc]")
                 audio_label = None
         else:
-            inputs.extend(["-ss", f"{start_sec:.3f}", "-t", f"{clip_dur:.3f}", "-i", str(src_path)])
+            s_start, s_dur = stitch_slices[0]
+            inputs.extend(["-ss", f"{s_start:.3f}", "-t", f"{s_dur:.3f}", "-i", str(src_path)])
             next_in = 1
             chains.append("[0:v]setpts=PTS-STARTPTS[vsrc]")
             audio_label = "0:a?" if has_src_audio else None

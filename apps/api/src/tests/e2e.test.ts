@@ -660,5 +660,35 @@ test('Bang On Post-Production — Full End-to-End Verification Suite (Tests 1–
     const updatedAuction = (showsRes.json.shows as Array<Record<string, unknown>>).find((s) => s.id === 'show-auction');
     assert.equal(updatedAuction?.title, 'The Auction — VIP');
     assert.equal(updatedAuction?.short_name, 'AUCTV');
+
+    // 7. v0.5.0: Real-data Role Leveling & XP returned on Dashboard for every role
+    for (const [roleName, tok] of [
+      ['producer', producerToken],
+      ['editor', editorToken],
+      ['camera_crew', cameraToken],
+      ['publisher', publisherToken],
+      ['reviewer', reviewerToken],
+    ] as const) {
+      const roleDash = await req('GET', '/api/dashboard', { token: tok });
+      assert.equal(roleDash.status, 200, `Dashboard failed for ${roleName}`);
+      const lv = (roleDash.json.gamification as { leveling?: { personal?: { level: number; totalXp: number; rankTitle: string; breakdown: unknown[] }; studio?: { level: number; totalXp: number } } }).leveling;
+      assert.ok(lv?.personal && lv.personal.level >= 1 && lv.personal.totalXp >= 0, `Expected valid personal leveling for ${roleName}`);
+      assert.ok(lv.personal.rankTitle.length > 0 && Array.isArray(lv.personal.breakdown));
+      assert.ok(lv?.studio && lv.studio.level >= 1 && lv.studio.totalXp >= 0);
+    }
+
+    // 8. v0.5.0: Bulk delete clips (skips scheduled/published clips cleanly, deletes unscheduled clips)
+    const epClipsBefore = await req('GET', `/api/clips?episodeId=${tgiqEpisodeId}`, { token: producerToken });
+    const tgiqClipList = (epClipsBefore.json.clips as Array<{ id: string }>) || [];
+    if (tgiqClipList.length > 0) {
+      const bulkDel = await req('POST', '/api/clips/batch-action', {
+        token: producerToken,
+        body: { clip_ids: [tgiqClipList[0].id], action: 'delete', explicit_confirm: true },
+      });
+      assert.equal(bulkDel.status, 200);
+      assert.equal(bulkDel.json.succeeded, 1);
+      const afterDel = await req('GET', `/api/clips?episodeId=${tgiqEpisodeId}`, { token: producerToken });
+      assert.ok(!(afterDel.json.clips as Array<{ id: string }>).some((c) => c.id === tgiqClipList[0].id));
+    }
   });
 });

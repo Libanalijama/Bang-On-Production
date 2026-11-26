@@ -58,6 +58,15 @@ interface HookSegment {
   text: string;
 }
 
+interface StoryBeat {
+  id: string;
+  start: number;
+  end: number;
+  role: 'setup' | 'core' | 'payoff';
+  text: string;
+  enabled: boolean;
+}
+
 interface Props {
   clipId: string;
   isProducer: boolean;
@@ -93,8 +102,11 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
   const [cropX, setCropX] = useState(50);
   const [logoPosition, setLogoPosition] = useState('top_right');
 
-  // Hook-first cold open track
+  // Hook-first cold open track + Multi-segment Smart Jump-Cut beats
   const [hookSeg, setHookSeg] = useState<HookSegment>({ enabled: false, start: 0, end: 3, text: '' });
+  const [beats, setBeats] = useState<StoryBeat[]>([]);
+  const [allEpisodeSegs, setAllEpisodeSegs] = useState<Array<Record<string, unknown>>>([]);
+  const [captionsDirty, setCaptionsDirty] = useState(false);
 
   // Captions track
   const [captionsEnabled, setCaptionsEnabled] = useState(true);
@@ -147,12 +159,29 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
       setEpisodeMedia(res.episodeMedia || []);
       const segs = res.transcriptSegments?.length ? res.transcriptSegments : res.allTranscriptSegments || [];
       setTranscriptSegs(segs);
+      setAllEpisodeSegs(res.allTranscriptSegments || segs);
 
       const tl = (c.timeline_config as Record<string, unknown>) || {};
       const sb = (c.scoring_breakdown as Record<string, unknown>) || {};
       setCropX(Number(tl.cropX ?? 50));
       setLogoPosition(String(tl.logoPosition || 'top_right'));
       setCaptionsEnabled(tl.captionsEnabled !== false && !sb.noSpeechDetected);
+
+      // Hydrate multi-segment jump-cut beats if present, else default to single beat [s0..s1]
+      if (Array.isArray(tl.segments) && tl.segments.length > 0) {
+        setBeats(
+          (tl.segments as Array<Record<string, unknown>>).map((b, i) => ({
+            id: String(b.id || `beat-${i + 1}`),
+            start: Number(b.start || s0),
+            end: Number(b.end || s1),
+            role: (b.role as StoryBeat['role']) || (i === 0 ? 'setup' : 'core'),
+            text: String(b.text || ''),
+            enabled: b.enabled !== false,
+          }))
+        );
+      } else {
+        setBeats([{ id: 'beat-1', start: s0, end: s1, role: 'core', text: '', enabled: true }]);
+      }
 
       const cs = (tl.captionStyle as Record<string, unknown>) || {};
       setCaptionStyle((cs.style as 'karaoke_pop' | 'clean_box' | 'minimal') || 'karaoke_pop');
@@ -220,7 +249,11 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
   }, [clipId]);
 
   const hookDuration = hookSeg.enabled ? Math.max(0, hookSeg.end - hookSeg.start) : 0;
-  const mainDuration = Math.max(1, endSec - startSec);
+  const enabledBeats = beats.filter((b) => b.enabled && b.end > b.start + 0.3);
+  const mainDuration =
+    enabledBeats.length > 0
+      ? enabledBeats.reduce((sum, b) => sum + Math.max(0.3, b.end - b.start), 0)
+      : Math.max(1, endSec - startSec);
   const totalDuration = Number((hookDuration + mainDuration).toFixed(2));
 
   // Keyboard shortcut: Space to play/pause
@@ -386,6 +419,7 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
         cropX,
         logoPosition,
         hookSegment: hookSeg.enabled ? hookSeg : { ...hookSeg, enabled: false },
+        segments: beats.length > 0 ? beats : [{ id: 'beat-1', start: Number(startSec), end: Number(endSec), role: 'core', text: '', enabled: true }],
         captionsEnabled,
         captionStyle: {
           style: captionStyle,
@@ -615,8 +649,8 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
               </div>
             )}
 
-            {/* Live B-Roll Overlay Preview when editing */}
-            {activeOverlay && (
+            {/* Live B-Roll Overlay Preview — ONLY draw live HTML overlay on unburned Source Footage to prevent doubling! */}
+            {previewMode === 'source' && activeOverlay && (
               <div
                 className={`pointer-events-none absolute overflow-hidden border border-emerald-400/70 shadow-xl bg-black/90 flex items-center justify-center ${
                   activeOverlay.layout === 'fullscreen'
@@ -641,8 +675,8 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
               </div>
             )}
 
-            {/* Live Interactive Caption Preview (only overlaid live in Source preview or when user toggles edits) */}
-            {captionsEnabled && activeCaption && (
+            {/* Live Interactive Caption Preview — ONLY drawn over raw Source Footage! Rendered Output already has real burned-in captions (fixes double captions!) */}
+            {previewMode === 'source' && captionsEnabled && activeCaption && (
               <div
                 className={`pointer-events-none absolute inset-x-3 flex justify-center text-center ${
                   captionPos === 'top' ? 'top-[13%]' : captionPos === 'middle' ? 'top-1/2 -translate-y-1/2' : 'bottom-[19%]'
@@ -821,36 +855,134 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                   )}
                 </div>
 
-                {/* Main Clip Trim Range */}
+                {/* Smart Jump-Cut Story Beats (Skip filler / combine separate moments!) */}
                 <div className="p-3.5 rounded-xl bg-[#0F172A] border border-white/[0.08] space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-white">Main Clip Trim</span>
-                    <span className="font-mono-tc text-[11px] text-sky-300">{mainDuration.toFixed(1)}s main ({totalDuration.toFixed(1)}s total)</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="flex items-center justify-between gap-2">
                     <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">Start (sec)</label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        min={0}
-                        value={startSec}
-                        onChange={(e) => setStartSec(Math.max(0, Number(e.target.value)))}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#080C15] border border-white/10 font-mono-tc"
-                      />
+                      <span className="font-semibold text-white">Story Beats ({enabledBeats.length})</span>
+                      <div className="text-[11px] text-slate-400">Stitch separate moments & skip slow filler ({totalDuration.toFixed(1)}s total)</div>
                     </div>
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">End (sec)</label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        min={1}
-                        value={endSec}
-                        onChange={(e) => setEndSec(Math.max(startSec + 1, Number(e.target.value)))}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#080C15] border border-white/10 font-mono-tc"
-                      />
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const lastEnd = beats[beats.length - 1]?.end ?? endSec;
+                        const ns = Number(Math.min(sourceDuration - 2, lastEnd + 2).toFixed(1));
+                        const ne = Number(Math.min(sourceDuration, ns + 6).toFixed(1));
+                        setBeats((prev) => [
+                          ...prev,
+                          { id: `beat-${Date.now()}`, start: ns, end: ne, role: 'core', text: '', enabled: true },
+                        ]);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 text-[11px] font-medium flex items-center gap-1 cursor-pointer shrink-0"
+                    >
+                      <Plus className="w-3 h-3" /> Add Cut
+                    </button>
                   </div>
+
+                  <div className="space-y-2">
+                    {beats.map((b, bi) => (
+                      <div
+                        key={b.id}
+                        className={`p-2.5 rounded-xl border space-y-2 ${
+                          b.enabled ? 'bg-[#080C15] border-white/[0.08]' : 'bg-[#080C15]/50 border-white/[0.04] opacity-55'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setBeats((prev) => prev.map((x) => (x.id === b.id ? { ...x, enabled: !x.enabled } : x)))
+                              }
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase cursor-pointer ${
+                                b.enabled ? 'bg-sky-500/20 text-sky-300' : 'bg-white/5 text-slate-500'
+                              }`}
+                            >
+                              Beat {bi + 1} · {b.role}
+                            </button>
+                            <span className="font-mono-tc text-[10px] text-slate-400">{Math.max(0, b.end - b.start).toFixed(1)}s</span>
+                          </div>
+                          {beats.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => setBeats((prev) => prev.filter((x) => x.id !== b.id))}
+                              className="p-1 text-slate-500 hover:text-rose-400 cursor-pointer"
+                              title="Remove cut"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-[10px] text-slate-500 mb-0.5">Start (sec)</label>
+                            <input
+                              type="number"
+                              step="0.1"
+                              min={0}
+                              value={b.start}
+                              onChange={(e) => {
+                                const val = Math.max(0, Number(e.target.value));
+                                setBeats((prev) => prev.map((x) => (x.id === b.id ? { ...x, start: val } : x)));
+                                if (bi === 0) setStartSec(val);
+                              }}
+                              className="w-full px-2 py-1 rounded bg-[#0B111E] border border-white/10 font-mono-tc"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] text-slate-500 mb-0.5">End (sec)</label>
+                            <input
+                              type="number"
+                              step="0.1"
+                              min={0.5}
+                              value={b.end}
+                              onChange={(e) => {
+                                const val = Math.max(b.start + 0.5, Number(e.target.value));
+                                setBeats((prev) => prev.map((x) => (x.id === b.id ? { ...x, end: val } : x)));
+                                if (bi === beats.length - 1) setEndSec(val);
+                              }}
+                              className="w-full px-2 py-1 rounded bg-[#0B111E] border border-white/10 font-mono-tc"
+                            />
+                          </div>
+                        </div>
+                        {b.text && <div className="text-[11px] text-slate-400 line-clamp-2">{b.text}</div>}
+                      </div>
+                    ))}
+                  </div>
+
+                  {allEpisodeSegs.length > 0 && (
+                    <details className="pt-1">
+                      <summary className="text-[11px] text-sky-400 hover:text-sky-300 cursor-pointer">
+                        + Grab another spoken moment from this episode
+                      </summary>
+                      <div className="mt-2 max-h-32 overflow-y-auto space-y-1 pr-1">
+                        {allEpisodeSegs.map((s, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => {
+                              setBeats((prev) => [
+                                ...prev,
+                                {
+                                  id: `beat-${Date.now()}-${idx}`,
+                                  start: Number(Number(s.start_seconds).toFixed(2)),
+                                  end: Number(Number(s.end_seconds).toFixed(2)),
+                                  role: 'core',
+                                  text: String(s.text || ''),
+                                  enabled: true,
+                                },
+                              ]);
+                              playTone('tick');
+                            }}
+                            className="w-full text-left px-2.5 py-1.5 rounded-lg bg-[#080C15] hover:bg-sky-500/15 border border-white/[0.05] text-[11px] text-slate-300 cursor-pointer line-clamp-2"
+                          >
+                            <span className="font-mono-tc text-sky-400 mr-1.5">{Number(s.start_seconds).toFixed(1)}s</span>
+                            {String(s.text)}
+                          </button>
+                        ))}
+                      </div>
+                    </details>
+                  )}
                 </div>
 
                 {/* Framing & Logo */}
@@ -892,6 +1024,18 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
             {/* TAB 2: CAPTIONS */}
             {inspectorTab === 'captions' && (
               <>
+                {previewMode === 'rendered' && captionsDirty && (
+                  <div className="p-2.5 rounded-xl bg-sky-500/10 border border-sky-400/30 flex items-center justify-between gap-2 text-[11px] text-sky-200">
+                    <span>Click Render Clip to burn your edited captions, or preview live on Source Footage.</span>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewMode('source')}
+                      className="px-2 py-1 rounded-lg bg-sky-400 text-[#070A12] font-semibold shrink-0 cursor-pointer"
+                    >
+                      Live Preview
+                    </button>
+                  </div>
+                )}
                 <div className="p-3.5 rounded-xl bg-[#0F172A] border border-white/[0.08] space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
@@ -902,7 +1046,10 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                       type="button"
                       role="switch"
                       aria-checked={captionsEnabled}
-                      onClick={() => setCaptionsEnabled((v) => !v)}
+                      onClick={() => {
+                        setCaptionsEnabled((v) => !v);
+                        setCaptionsDirty(true);
+                      }}
                       className={`w-10 h-5 rounded-full p-0.5 transition flex items-center cursor-pointer ${
                         captionsEnabled ? 'bg-violet-400 justify-end' : 'bg-white/10 justify-start'
                       }`}
@@ -1308,7 +1455,7 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
               ))}
             </div>
 
-            {/* Track 1: Cold-Open Hook + Main Video */}
+            {/* Track 1: Cold-Open Hook + Stitched Story Beats */}
             <div className="h-10 border-b border-white/[0.05] relative flex items-center px-1 gap-1">
               {hookSeg.enabled && hookDuration > 0 && (
                 <div
@@ -1324,17 +1471,26 @@ export function ClipTimelineEditor({ clipId, isProducer, onClose, onSaved }: Pro
                   HOOK {hookDuration.toFixed(1)}s
                 </div>
               )}
-              <div
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setInspectorTab('hook');
-                }}
-                style={{ width: `${(mainDuration / totalDuration) * 100}%` }}
-                className="h-7 rounded-md bg-sky-500/20 border border-sky-400/50 px-2.5 flex items-center justify-between text-[10px] font-medium text-sky-200 truncate cursor-pointer"
-              >
-                <span className="truncate">Main Video ({startSec.toFixed(1)}s → {endSec.toFixed(1)}s)</span>
-                <span className="font-mono-tc text-sky-300/80 ml-2">{mainDuration.toFixed(1)}s</span>
-              </div>
+              {(enabledBeats.length > 0 ? enabledBeats : [{ id: 'single', start: startSec, end: endSec, role: 'core' as const, text: '', enabled: true }]).map((b, bi) => {
+                const bd = Math.max(0.3, b.end - b.start);
+                return (
+                  <div
+                    key={b.id}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setInspectorTab('hook');
+                    }}
+                    style={{ width: `${(bd / totalDuration) * 100}%` }}
+                    className="h-7 rounded-md bg-sky-500/20 border border-sky-400/50 px-2 flex items-center justify-between text-[10px] font-medium text-sky-200 truncate cursor-pointer"
+                    title={`Beat ${bi + 1} (${b.start.toFixed(1)}s → ${b.end.toFixed(1)}s)`}
+                  >
+                    <span className="truncate">
+                      {enabledBeats.length > 1 ? `Cut ${bi + 1}` : 'Main Video'} ({b.start.toFixed(1)}s→{b.end.toFixed(1)}s)
+                    </span>
+                    <span className="font-mono-tc text-sky-300/80 ml-1">{bd.toFixed(1)}s</span>
+                  </div>
+                );
+              })}
             </div>
 
             {/* Track 2: Captions */}

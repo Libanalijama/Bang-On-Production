@@ -503,12 +503,12 @@ export async function clipsAndJobsRoutes(app: FastifyInstance) {
     return { ok: true, status: parsed.data.decision, newlyUnlockedAchievements: unlocked };
   });
 
-  // Explicitly authorised Batch Clip Actions (render or approve)
+  // Explicitly authorised Batch Clip Actions (render, approve, reject, or bulk delete!)
   app.post('/api/clips/batch-action', { preHandler: requireRoles(['admin', 'producer']) }, async (req, reply) => {
     const parsed = z
       .object({
-        action: z.enum(['render', 'approve', 'reject']),
-        clip_ids: z.array(z.string()).min(1).max(50),
+        action: z.enum(['render', 'approve', 'reject', 'delete']),
+        clip_ids: z.array(z.string()).min(1).max(100),
         explicit_confirm: z.literal(true),
       })
       .safeParse(req.body);
@@ -517,8 +517,8 @@ export async function clipsAndJobsRoutes(app: FastifyInstance) {
     let succeeded = 0;
     const skipped: Array<{ id: string; reason: string }> = [];
     for (const clipId of parsed.data.clip_ids) {
-      const c = queryOne<{ id: string; episode_id: string; deliverable_id: string; rendered_version_id: string | null }>(
-        `SELECT id, episode_id, deliverable_id, rendered_version_id FROM clip_candidates WHERE id = ?`,
+      const c = queryOne<{ id: string; episode_id: string; deliverable_id: string; rendered_version_id: string | null; suggested_title: string }>(
+        `SELECT id, episode_id, deliverable_id, rendered_version_id, suggested_title FROM clip_candidates WHERE id = ?`,
         clipId
       );
       if (!c) {
@@ -562,7 +562,27 @@ export async function clipsAndJobsRoutes(app: FastifyInstance) {
         runSql(`UPDATE clip_candidates SET status = 'rejected' WHERE id = ?`, clipId);
         runSql(`UPDATE deliverables SET status = 'rejected', approved_version_id = NULL WHERE id = ?`, c.deliverable_id);
         succeeded++;
+      } else if (parsed.data.action === 'delete') {
+        const hasPub = queryOne(`SELECT id FROM scheduled_publications WHERE deliverable_id = ?`, c.deliverable_id);
+        if (hasPub) {
+          skipped.push({ id: clipId, reason: 'Has scheduled/published post' });
+          continue;
+        }
+        withTransaction(() => {
+          runSql(`DELETE FROM clip_candidates WHERE id = ?`, clipId);
+          runSql(`DELETE FROM deliverables WHERE id = ?`, c.deliverable_id);
+        });
+        succeeded++;
       }
+    }
+    if (parsed.data.action === 'delete' && succeeded > 0) {
+      logActivity({
+        actorId: req.authUser!.id,
+        action: 'clips.bulk_deleted',
+        entityType: 'clip_candidate',
+        entityId: parsed.data.clip_ids[0],
+        summary: `Bulk deleted ${succeeded} clip(s)`,
+      });
     }
     evaluateAchievements(req.authUser!.organisation_id, req.authUser!.id);
     return { ok: true, succeeded, skipped };

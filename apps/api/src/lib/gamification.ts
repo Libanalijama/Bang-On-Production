@@ -467,3 +467,173 @@ export function evaluateAchievements(organisationId = 'org-bangon', userId?: str
   }
   return newlyUnlocked;
 }
+
+// =============================================================================
+// REAL-DATA PERSONAL & STUDIO LEVELING SYSTEM (Never Fabricated!)
+// =============================================================================
+const LEVEL_THRESHOLDS = [
+  { level: 1, minXp: 0, title: 'Rookie Crew', color: '#94A3B8' },
+  { level: 2, minXp: 250, title: 'Studio Operator', color: '#38BDF8' },
+  { level: 3, minXp: 600, title: 'Broadcast Specialist', color: '#818CF8' },
+  { level: 4, minXp: 1100, title: 'Lead Craftsperson', color: '#34D399' },
+  { level: 5, minXp: 1800, title: 'Prime Creator', color: '#FBBF24' },
+  { level: 6, minXp: 2700, title: 'Network Director', color: '#F97316' },
+  { level: 7, minXp: 3800, title: 'Executive Legend', color: '#EC4899' },
+];
+
+function xpToLevelStats(totalXp: number, roleHint?: string) {
+  let current = LEVEL_THRESHOLDS[0];
+  let nextThreshold = LEVEL_THRESHOLDS[1].minXp;
+
+  for (let i = 0; i < LEVEL_THRESHOLDS.length; i++) {
+    if (totalXp >= LEVEL_THRESHOLDS[i].minXp) {
+      current = LEVEL_THRESHOLDS[i];
+      if (i + 1 < LEVEL_THRESHOLDS.length) {
+        nextThreshold = LEVEL_THRESHOLDS[i + 1].minXp;
+      } else {
+        // Endless scaling past Level 7 (+1200 XP per level)
+        const extraLevels = Math.floor((totalXp - current.minXp) / 1200);
+        const effLevel = current.level + extraLevels;
+        const floorXp = current.minXp + extraLevels * 1200;
+        nextThreshold = floorXp + 1200;
+        current = { ...current, level: effLevel, minXp: floorXp };
+      }
+    }
+  }
+
+  const roleTitles: Record<string, string[]> = {
+    editor: ['Junior Cutter', 'Assembly Editor', 'Senior Editor', 'Lead Story Editor', 'Master Finisher', 'Head of Post', 'Editing Legend'],
+    camera_crew: ['Unit Assistant', 'Camera Operator', 'Senior DIT', 'Lead Cinematographer', 'Vault Master', 'Director of Photography', 'Production Legend'],
+    publisher: ['Channel Assistant', 'Release Coordinator', 'Growth Strategist', 'Distribution Lead', 'Network Programmer', 'Head of Growth', 'Broadcast Legend'],
+    reviewer: ['Notes Assistant', 'Story Reviewer', 'Quality Lead', 'Creative Reviewer', 'Supervising Producer', 'Showrunner', 'Executive Legend'],
+  };
+
+  let rankTitle = current.title;
+  if (roleHint && roleTitles[roleHint]) {
+    const idx = Math.min(roleTitles[roleHint].length - 1, current.level - 1);
+    rankTitle = roleTitles[roleHint][idx];
+  }
+
+  const span = Math.max(1, nextThreshold - current.minXp);
+  const inLevelXp = Math.max(0, totalXp - current.minXp);
+  const progressPct = Math.min(100, Math.round((inLevelXp / span) * 100));
+
+  return {
+    level: current.level,
+    rankTitle,
+    accentColor: current.color,
+    totalXp,
+    currentLevelFloorXp: current.minXp,
+    nextLevelXp: nextThreshold,
+    inLevelXp,
+    xpToNext: Math.max(0, nextThreshold - totalXp),
+    progressPct,
+  };
+}
+
+export function computeUserLevelProfile(userId: string, roles: string[], organisationId = 'org-bangon') {
+  const isProducer = roles.includes('admin') || roles.includes('producer');
+  const primaryRole = isProducer
+    ? 'producer'
+    : roles.includes('editor')
+      ? 'editor'
+      : roles.includes('camera_crew')
+        ? 'camera_crew'
+        : roles.includes('publisher')
+          ? 'publisher'
+          : roles.includes('reviewer')
+            ? 'reviewer'
+            : 'crew';
+
+  const verifiedHandovers =
+    queryOne<{ c: number }>(
+      `SELECT COUNT(*) as c FROM footage_handovers WHERE status = 'verified' AND (submitted_by_id = ? OR verified_by_id = ?)`,
+      userId,
+      userId
+    )?.c || 0;
+
+  const mediaUploaded =
+    queryOne<{ c: number }>(
+      `SELECT COUNT(*) as c FROM activity_logs WHERE actor_id = ? AND action IN ('media.uploaded','media.registered')`,
+      userId
+    )?.c || 0;
+
+  const backupsVerified =
+    queryOne<{ c: number }>(
+      `SELECT COUNT(*) as c FROM activity_logs WHERE actor_id = ? AND action = 'media.backup_verified'`,
+      userId
+    )?.c || 0;
+
+  const cutsSubmitted =
+    queryOne<{ c: number }>(`SELECT COUNT(*) as c FROM video_versions WHERE uploaded_by_id = ?`, userId)?.c || 0;
+
+  const cutsApproved =
+    queryOne<{ c: number }>(
+      `SELECT COUNT(*) as c FROM video_versions WHERE approval_status = 'approved' AND uploaded_by_id = ?`,
+      userId
+    )?.c || 0;
+
+  const approvalsDecided =
+    queryOne<{ c: number }>(
+      `SELECT COUNT(*) as c FROM approvals WHERE decided_by_id = ? AND decision = 'approved'`,
+      userId
+    )?.c || 0;
+
+  const notesResolved =
+    queryOne<{ c: number }>(
+      `SELECT COUNT(*) as c FROM comments WHERE status IN ('addressed','resolved') AND (resolved_by_id = ? OR author_id = ?)`,
+      userId,
+      userId
+    )?.c || 0;
+
+  const tasksDone =
+    queryOne<{ c: number }>(`SELECT COUNT(*) as c FROM tasks WHERE assigned_to_id = ? AND status = 'done'`, userId)?.c || 0;
+
+  const postsPublished =
+    queryOne<{ c: number }>(
+      `SELECT COUNT(*) as c FROM activity_logs WHERE actor_id = ? AND action IN ('publishing.confirmed_manual','publishing.published_api')`,
+      userId
+    )?.c || 0;
+
+  const breakdown = [
+    { label: 'Approved Cuts', count: cutsApproved, xp: cutsApproved * 200 },
+    { label: 'Verified Handovers', count: verifiedHandovers, xp: verifiedHandovers * 120 },
+    { label: 'Published Releases', count: postsPublished, xp: postsPublished * 150 },
+    { label: 'Submitted Versions', count: cutsSubmitted, xp: cutsSubmitted * 60 },
+    { label: 'Producer Approvals', count: approvalsDecided, xp: approvalsDecided * 80 },
+    { label: 'Completed Tasks', count: tasksDone, xp: tasksDone * 40 },
+    { label: 'Media Verified', count: mediaUploaded, xp: mediaUploaded * 25 },
+    { label: 'Backups Confirmed', count: backupsVerified, xp: backupsVerified * 35 },
+    { label: 'Feedback Resolved', count: notesResolved, xp: notesResolved * 20 },
+  ].filter((b) => b.count > 0);
+
+  const totalXp = breakdown.reduce((sum, b) => sum + b.xp, 0);
+  const stats = xpToLevelStats(totalXp, primaryRole);
+
+  return {
+    ...stats,
+    primaryRole,
+    breakdown,
+    organisationId,
+  };
+}
+
+export function computeStudioLevel(organisationId = 'org-bangon') {
+  const verifiedHandovers = queryOne<{ c: number }>(`SELECT COUNT(*) as c FROM footage_handovers WHERE status = 'verified'`)?.c || 0;
+  const approvedEpisodes = queryOne<{ c: number }>(`SELECT COUNT(*) as c FROM episodes WHERE status IN ('approved','ready_to_publish','scheduled','published')`)?.c || 0;
+  const approvedClips = queryOne<{ c: number }>(`SELECT COUNT(*) as c FROM clip_candidates WHERE status IN ('approved','scheduled','published')`)?.c || 0;
+  const publishedPosts = queryOne<{ c: number }>(`SELECT COUNT(*) as c FROM published_posts`)?.c || 0;
+  const unlockedAch = queryOne<{ c: number }>(`SELECT COUNT(*) as c FROM unlocked_achievements WHERE organisation_id = ?`, organisationId)?.c || 0;
+
+  const totalXp =
+    verifiedHandovers * 100 +
+    approvedEpisodes * 250 +
+    approvedClips * 80 +
+    publishedPosts * 200 +
+    unlockedAch * 120;
+
+  return {
+    ...xpToLevelStats(totalXp),
+    counts: { verifiedHandovers, approvedEpisodes, approvedClips, publishedPosts, unlockedAch },
+  };
+}

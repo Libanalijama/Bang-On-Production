@@ -27,6 +27,7 @@ export function App() {
   const [soundEnabled, setSoundEnabledState] = useState(false);
   const [showTour, setShowTour] = useState(false);
   const [milestoneBanner, setMilestoneBanner] = useState<{ title: string; description: string; tier: string } | null>(null);
+  const [userLevel, setUserLevel] = useState<{ level: number; rankTitle: string; accentColor: string } | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
   async function refreshNotifications() {
@@ -129,6 +130,7 @@ export function App() {
     <>
       <AppShell
         user={user}
+        userLevel={userLevel}
         route={route}
         onNavigate={(next) => {
           playTone('tick');
@@ -149,7 +151,14 @@ export function App() {
         milestoneBanner={milestoneBanner}
         onDismissMilestone={() => setMilestoneBanner(null)}
       >
-        {route.page === 'dashboard' && <DashboardPage onNavigate={setRoute} refreshTick={refreshTick} />}
+        {route.page === 'dashboard' && (
+          <DashboardPage
+            user={user}
+            onNavigate={setRoute}
+            onLevelLoaded={setUserLevel}
+            refreshTick={refreshTick}
+          />
+        )}
         {route.page === 'shows' && <ShowsPage user={user} onNavigate={setRoute} />}
         {route.page === 'episodes' && !route.episodeId && (
           <EpisodesPage user={user} initialShowId={route.showId} onNavigate={setRoute} />

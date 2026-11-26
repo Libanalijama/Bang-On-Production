@@ -20,10 +20,11 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { AuthUser, NavPage, RouteState } from '../lib/types';
+import { hasRole, type AuthUser, type NavPage, type RoleCode, type RouteState } from '../lib/types';
 
 interface Props {
   user: AuthUser;
+  userLevel?: { level: number; rankTitle: string; accentColor: string } | null;
   route: RouteState;
   onNavigate: (next: RouteState) => void;
   onLogout: () => void;
@@ -42,44 +43,45 @@ interface Props {
 
 const NAV_GROUPS: Array<{
   title: string;
-  items: Array<{ id: NavPage; label: string; icon: React.ComponentType<{ className?: string }> }>;
+  items: Array<{ id: NavPage; label: string; icon: React.ComponentType<{ className?: string }>; roles: RoleCode[] }>;
 }> = [
   {
     title: 'Overview',
     items: [
-      { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-      { id: 'shows', label: 'Shows', icon: Tv },
-      { id: 'episodes', label: 'Episodes', icon: Clapperboard },
-      { id: 'tasks', label: 'My Tasks', icon: CheckSquare },
+      { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'producer', 'camera_crew', 'editor', 'reviewer', 'publisher'] },
+      { id: 'shows', label: 'Shows', icon: Tv, roles: ['admin', 'producer'] },
+      { id: 'episodes', label: 'Episodes', icon: Clapperboard, roles: ['admin', 'producer', 'camera_crew', 'publisher'] },
+      { id: 'tasks', label: 'My Tasks', icon: CheckSquare, roles: ['admin', 'producer', 'camera_crew', 'editor'] },
     ],
   },
   {
     title: 'Post-Production',
     items: [
-      { id: 'media', label: 'Media Library', icon: HardDrive },
-      { id: 'editing', label: 'Editing', icon: Film },
-      { id: 'reviews', label: 'Reviews', icon: Video },
-      { id: 'short-form', label: 'Clip Factory', icon: Scissors },
+      { id: 'media', label: 'Media Library', icon: HardDrive, roles: ['admin', 'producer', 'camera_crew'] },
+      { id: 'editing', label: 'Editing', icon: Film, roles: ['admin', 'producer', 'editor'] },
+      { id: 'reviews', label: 'Reviews', icon: Video, roles: ['admin', 'producer', 'editor', 'reviewer'] },
+      { id: 'short-form', label: 'Clip Factory', icon: Scissors, roles: ['admin', 'producer', 'editor', 'reviewer', 'publisher'] },
     ],
   },
   {
     title: 'Release',
     items: [
-      { id: 'publishing', label: 'Publishing', icon: Calendar },
-      { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+      { id: 'publishing', label: 'Publishing', icon: Calendar, roles: ['admin', 'producer', 'publisher'] },
+      { id: 'analytics', label: 'Analytics', icon: BarChart3, roles: ['admin', 'producer', 'publisher'] },
     ],
   },
   {
     title: 'Workspace',
     items: [
-      { id: 'team', label: 'Team', icon: Users },
-      { id: 'settings', label: 'Settings', icon: Settings },
+      { id: 'team', label: 'Team', icon: Users, roles: ['admin', 'producer'] },
+      { id: 'settings', label: 'Settings', icon: Settings, roles: ['admin', 'producer', 'camera_crew', 'editor', 'reviewer', 'publisher'] },
     ],
   },
 ];
 
 export function AppShell({
   user,
+  userLevel,
   route,
   onNavigate,
   onLogout,
@@ -97,6 +99,10 @@ export function AppShell({
 }: Props) {
   const [notifOpen, setNotifOpen] = useState(false);
   const isCinemaMode = route.page === 'reviews';
+  const visibleGroups = NAV_GROUPS.map((g) => ({
+    ...g,
+    items: g.items.filter((it) => hasRole(user, it.roles)),
+  })).filter((g) => g.items.length > 0);
 
   return (
     <div className={`min-h-screen flex bg-[#080C15] text-slate-100 ${animationsEnabled ? '' : 'reduced-motion'}`}>
@@ -112,7 +118,7 @@ export function AppShell({
         </div>
 
         <nav className="flex-1 overflow-y-auto py-4 px-2.5 space-y-5">
-          {NAV_GROUPS.map((group) => (
+          {visibleGroups.map((group) => (
             <div key={group.title}>
               <div className="px-2.5 mb-1.5 text-[11px] font-medium text-slate-500">{group.title}</div>
               <div className="space-y-0.5">
@@ -149,10 +155,25 @@ export function AppShell({
               {user.name.slice(0, 2).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-semibold text-white truncate">{user.name}</div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-white truncate">{user.name}</span>
+                {userLevel && (
+                  <span
+                    className="px-1.5 py-0.2 rounded font-mono-tc text-[9px] font-bold shrink-0"
+                    style={{ backgroundColor: `${userLevel.accentColor}22`, color: userLevel.accentColor }}
+                    title={userLevel.rankTitle}
+                  >
+                    LVL {userLevel.level}
+                  </span>
+                )}
+              </div>
               <div className="text-[11px] text-slate-400 truncate capitalize">
-                {user.roles[0]?.replace('_', ' ')}
-                {user.roles.length > 1 ? ` +${user.roles.length - 1}` : ''}
+                {userLevel?.rankTitle || (
+                  <>
+                    {user.roles[0]?.replace('_', ' ')}
+                    {user.roles.length > 1 ? ` +${user.roles.length - 1}` : ''}
+                  </>
+                )}
               </div>
             </div>
           </div>

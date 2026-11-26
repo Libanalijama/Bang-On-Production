@@ -12,6 +12,8 @@ import {
   computeObjectivesProgress,
   computePerformanceRecords,
   computePublishingStreaks,
+  computeStudioLevel,
+  computeUserLevelProfile,
   evaluateAchievements,
 } from '../lib/gamification.js';
 
@@ -207,6 +209,9 @@ export async function productionRoutes(app: FastifyInstance) {
       };
     });
 
+    const isFullStudioRole = hasAnyRole(user, ['admin', 'producer', 'camera_crew', 'publisher', 'reviewer']);
+    const isEditorOnly = !isFullStudioRole && user.roles.includes('editor');
+
     const episodes = queryAll<{
       id: string;
       code: string;
@@ -218,23 +223,61 @@ export async function productionRoutes(app: FastifyInstance) {
       show_short_name: string;
       brand_color: string;
       editor_name: string | null;
+      assigned_editor_id: string | null;
     }>(
-      `SELECT e.id, e.code, e.title, e.status, e.edit_deadline, e.show_id,
+      `SELECT e.id, e.code, e.title, e.status, e.edit_deadline, e.show_id, e.assigned_editor_id,
               s.title as show_title, s.short_name as show_short_name, s.brand_color,
               u.name as editor_name
        FROM episodes e
        JOIN shows s ON s.id = e.show_id
        LEFT JOIN users u ON u.id = e.assigned_editor_id
        WHERE e.status != 'archived'
-       ORDER BY e.edit_deadline ASC`
+         ${isEditorOnly ? 'AND (e.assigned_editor_id = ? OR EXISTS (SELECT 1 FROM deliverables d WHERE d.episode_id = e.id AND d.assigned_editor_id = ?))' : ''}
+       ORDER BY e.edit_deadline ASC`,
+      ...(isEditorOnly ? [user.id, user.id] : [])
     ).map((ep) => ({
       ...ep,
       progress: computeEpisodeProgress(ep.id),
     }));
 
+    const myTasks = queryAll(
+      `SELECT t.*, e.code as episode_code, e.title as episode_title, s.brand_color
+       FROM tasks t
+       JOIN episodes e ON e.id = t.episode_id
+       JOIN shows s ON s.id = e.show_id
+       WHERE t.assigned_to_id = ? AND t.status NOT IN ('done','cancelled')
+       ORDER BY CASE t.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 ELSE 4 END, t.due_at ASC LIMIT 10`,
+      user.id
+    );
+
+    const recentUploads = queryAll(
+      `SELECT m.id, m.file_name, m.asset_role, m.file_size_bytes, m.verification_status, m.created_at,
+              e.id as episode_id, e.code as episode_code, s.brand_color
+       FROM media_assets m
+       JOIN episodes e ON e.id = m.episode_id
+       JOIN shows s ON s.id = e.show_id
+       WHERE m.asset_role IN ('raw_camera','audio','screen_recording','graphics')
+       ORDER BY m.created_at DESC LIMIT 8`
+    );
+
+    const readyToSchedule = queryAll(
+      `SELECT d.id as deliverable_id, d.title, d.deliverable_type, d.approved_version_id,
+              e.id as episode_id, e.code as episode_code, s.brand_color
+       FROM deliverables d
+       JOIN episodes e ON e.id = d.episode_id
+       JOIN shows s ON s.id = e.show_id
+       WHERE d.status = 'approved' AND d.approved_version_id IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM scheduled_publications sp WHERE sp.deliverable_id = d.id AND sp.status IN ('scheduled','published'))
+       ORDER BY d.approved_at DESC LIMIT 8`
+    );
+
     const objectives = computeObjectivesProgress(user.organisation_id, user.id);
     const streaks = computePublishingStreaks();
     const records = computePerformanceRecords();
+    const leveling = {
+      personal: computeUserLevelProfile(user.id, user.roles, user.organisation_id),
+      studio: computeStudioLevel(user.organisation_id),
+    };
     const achievements = queryAll(
       `SELECT * FROM unlocked_achievements WHERE organisation_id = ? ORDER BY unlocked_at DESC`,
       user.organisation_id
@@ -258,11 +301,15 @@ export async function productionRoutes(app: FastifyInstance) {
       attention,
       showProgress,
       episodes,
+      myTasks,
+      recentUploads,
+      readyToSchedule,
       gamification: {
         objectives,
         streaks,
         records,
         achievements,
+        leveling,
       },
       activeJobs,
       recentActivity,

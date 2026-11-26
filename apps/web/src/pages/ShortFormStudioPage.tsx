@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, CheckCircle2, Cpu, Grid, List, Play, RefreshCw, RotateCw, Scissors, Sliders, Sparkles, Trash2, X } from 'lucide-react';
 import { ClipTimelineEditor } from '../components/ClipTimelineEditor';
 import { Select } from '../components/Select';
@@ -44,6 +44,22 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
   const [activeEditorClipId, setActiveEditorClipId] = useState<string | null>(initialClipId || null);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const clipsContainerRef = useRef<HTMLDivElement | null>(null);
+
+  function pauseAllCardVideos() {
+    clipsContainerRef.current?.querySelectorAll('video').forEach((v) => {
+      try {
+        v.pause();
+      } catch {
+        // ignore
+      }
+    });
+  }
+
+  function openTimelineEditor(clipId: string) {
+    pauseAllCardVideos();
+    setActiveEditorClipId(clipId);
+  }
 
   const isProducer = hasRole(user, ['admin', 'producer']);
   const canEdit = hasRole(user, ['admin', 'producer', 'editor']);
@@ -68,8 +84,15 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
   }, [statusFilter, episodeFilter, sortBy, refreshTick]);
 
   useEffect(() => {
-    if (initialClipId) setActiveEditorClipId(initialClipId);
+    if (initialClipId) {
+      pauseAllCardVideos();
+      setActiveEditorClipId(initialClipId);
+    }
   }, [initialClipId]);
+
+  useEffect(() => {
+    if (activeEditorClipId) pauseAllCardVideos();
+  }, [activeEditorClipId]);
 
   async function launchClipFactory(e: React.FormEvent) {
     e.preventDefault();
@@ -106,17 +129,28 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
     }
   }
 
-  async function batchAction(action: 'render' | 'approve' | 'reject') {
+  async function batchAction(action: 'render' | 'approve' | 'reject' | 'delete') {
     if (selectedIds.length === 0) return;
-    if (!window.confirm(`Confirm batch ${action} for ${selectedIds.length} clip(s)?`)) return;
-    const res = await api<{ succeeded: number }>('/api/clips/batch-action', {
-      method: 'POST',
-      body: { action, clip_ids: selectedIds, explicit_confirm: true },
-    });
-    playTone(action === 'approve' ? 'milestone' : 'success');
-    setSelectedIds([]);
-    setMsg(`Updated ${res.succeeded} clip(s).`);
-    load();
+    const label = action === 'delete' ? `permanently delete ${selectedIds.length} clip(s)` : `batch ${action} ${selectedIds.length} clip(s)`;
+    if (!window.confirm(`Confirm: ${label}?`)) return;
+    setErr('');
+    try {
+      const res = await api<{ succeeded: number; skipped?: Array<{ id: string; reason: string }> }>('/api/clips/batch-action', {
+        method: 'POST',
+        body: { action, clip_ids: selectedIds, explicit_confirm: true },
+      });
+      playTone(action === 'approve' ? 'milestone' : action === 'delete' ? 'tick' : 'success');
+      setSelectedIds([]);
+      const skippedNote = res.skipped && res.skipped.length > 0 ? ` (${res.skipped.length} skipped)` : '';
+      setMsg(
+        action === 'delete'
+          ? `Deleted ${res.succeeded} clip(s)${skippedNote}.`
+          : `Updated ${res.succeeded} clip(s)${skippedNote}.`
+      );
+      load();
+    } catch (ex) {
+      setErr(ex instanceof Error ? ex.message : 'Batch action failed');
+    }
   }
 
   function scoreShieldStyle(score: number) {
@@ -258,14 +292,32 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {isProducer && clips.length > 0 && (
+            <button
+              onClick={() =>
+                setSelectedIds((prev) =>
+                  prev.length === clips.length ? [] : clips.map((c) => c.id as string)
+                )
+              }
+              className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/10 text-slate-300 text-xs cursor-pointer"
+            >
+              {selectedIds.length === clips.length ? 'Clear Selection' : 'Select All'}
+            </button>
+          )}
           {isProducer && selectedIds.length > 0 && (
             <>
-              <button onClick={() => batchAction('render')} className="px-3 py-1.5 rounded-lg bg-violet-500/20 text-violet-200 text-xs cursor-pointer">
+              <button onClick={() => batchAction('render')} className="px-3 py-1.5 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 text-violet-200 text-xs cursor-pointer">
                 Render ({selectedIds.length})
               </button>
-              <button onClick={() => batchAction('approve')} className="px-3 py-1.5 rounded-lg bg-emerald-400 text-[#070A12] font-semibold text-xs cursor-pointer">
+              <button onClick={() => batchAction('approve')} className="px-3 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-[#070A12] font-semibold text-xs cursor-pointer">
                 Approve ({selectedIds.length})
+              </button>
+              <button
+                onClick={() => batchAction('delete')}
+                className="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/35 text-rose-200 font-medium text-xs flex items-center gap-1 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Delete ({selectedIds.length})
               </button>
             </>
           )}
@@ -280,7 +332,8 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
         </div>
       </div>
 
-      {/* Clip Cards */}
+      {/* Clip Cards (ref lets us auto-pause any playing card video before opening the Timeline Editor!) */}
+      <div ref={clipsContainerRef}>
       {clips.length === 0 ? (
         <div className="hud-card p-12 text-center text-xs text-slate-400">
           <Scissors className="w-8 h-8 mx-auto mb-2 text-slate-600" />
@@ -321,11 +374,18 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
                     <Check className="w-3.5 h-3.5 stroke-[3]" />
                   </button>
 
-                  {Boolean(sb.hookFirst) && (
-                    <span className="absolute top-3 left-10 px-1.5 py-0.5 rounded bg-amber-400 text-[#070A12] font-bold text-[9px] uppercase tracking-wide shadow">
-                      Hook First
-                    </span>
-                  )}
+                  <div className="absolute top-3 left-10 flex items-center gap-1">
+                    {Boolean(sb.hookFirst) && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-400 text-[#070A12] font-bold text-[9px] uppercase tracking-wide shadow">
+                        Hook First
+                      </span>
+                    )}
+                    {Number(sb.beatCount || 1) >= 2 && (
+                      <span className="px-1.5 py-0.5 rounded bg-sky-400 text-[#070A12] font-bold text-[9px] uppercase tracking-wide shadow">
+                        {Number(sb.beatCount)} Cuts
+                      </span>
+                    )}
+                  </div>
 
                   <div className={`absolute top-2.5 right-2.5 w-10 h-11 rating-shield bg-gradient-to-b ${scoreShieldStyle(score)} flex flex-col items-center justify-center`}>
                     <span className="font-display font-bold text-sm leading-none">{score}</span>
@@ -354,7 +414,7 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
 
                   <div className="flex items-center gap-1.5 pt-2 border-t border-white/[0.06]">
                     <button
-                      onClick={() => setActiveEditorClipId(c.id as string)}
+                      onClick={() => openTimelineEditor(c.id as string)}
                       className="flex-1 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/25 text-xs font-medium text-sky-200 flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Sliders className="w-3 h-3" /> Edit Timeline
@@ -409,7 +469,7 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
                   <td className="p-3.5 font-display font-bold text-amber-300">{c.quality_score as number}/99</td>
                   <td className="p-3.5"><span className={`px-2 py-0.5 rounded-md border text-[10px] ${statusColor(c.status as string)}`}>{prettyStatus(c.status as string)}</span></td>
                   <td className="p-3.5 text-right space-x-1.5">
-                    <button onClick={() => setActiveEditorClipId(c.id as string)} className="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-200 text-xs cursor-pointer">
+                    <button onClick={() => openTimelineEditor(c.id as string)} className="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-200 text-xs cursor-pointer">
                       Edit Timeline
                     </button>
                     {isProducer && (
@@ -424,6 +484,7 @@ export function ShortFormStudioPage({ user, initialClipId, refreshTick }: Props)
           </table>
         </div>
       )}
+      </div>
 
       {/* Quality-Driven Find Viral Clips Modal (NO arbitrary fixed clip quota!) */}
       {genOpen && (

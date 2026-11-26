@@ -9,11 +9,8 @@ import {
   FileAudio,
   FileVideo,
   FolderSymlink,
-  FolderPlus,
   HardDrive,
   Image as ImageIcon,
-  Minus,
-  Plus,
   Scissors,
   ShieldCheck,
   Sparkles,
@@ -50,8 +47,6 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
   const [aiBrief, setAiBrief] = useState<{ markdown: string } | null>(null);
 
   // Handover state
-  const [cameraCount, setCameraCount] = useState(0);
-  const [audioCount, setAudioCount] = useState(0);
   const [prodNotes, setProdNotes] = useState('');
   const [missingNotes, setMissingNotes] = useState('');
   const [hasMissing, setHasMissing] = useState(false);
@@ -66,10 +61,14 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
   const [nasRelPath, setNasRelPath] = useState('');
   const [linkingNas, setLinkingNas] = useState(false);
 
-  // Version submission
+  // Version submission (direct 1-step edit cut upload + optional existing video picker)
   const [verAssetId, setVerAssetId] = useState('');
   const [verDelId, setVerDelId] = useState('');
   const [verNotes, setVerNotes] = useState('');
+  const [pendingCutFile, setPendingCutFile] = useState<File | null>(null);
+  const [cutDragOver, setCutDragOver] = useState(false);
+  const [cutBusyText, setCutBusyText] = useState('');
+  const [useExistingCutVideo, setUseExistingCutVideo] = useState(false);
 
   // Packaging + AI SEO state
   const [pkgTitle, setPkgTitle] = useState('');
@@ -91,18 +90,10 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
       setData(ws);
       setTeam(tm.users);
       const ho = ws.handover as Record<string, unknown> | null;
-      const wsMedia = (ws.media as Array<Record<string, unknown>>) || [];
       if (ho) {
-        setCameraCount(Number(ho.camera_count ?? 0));
-        setAudioCount(Number(ho.audio_track_count ?? 0));
         setProdNotes(String(ho.production_notes || ''));
         setMissingNotes(String(ho.missing_items_notes || ''));
         setHasMissing(ho.status === 'missing_items');
-      } else {
-        const detectedCams = wsMedia.filter((m) => m.asset_role === 'raw_camera' || m.asset_role === 'screen_recording').length;
-        const detectedAudio = wsMedia.filter((m) => m.asset_role === 'audio').length;
-        setCameraCount(detectedCams);
-        setAudioCount(detectedAudio);
       }
       const dels = (ws.deliverables as Array<Record<string, unknown>>) || [];
       const mainDel = dels.find((d) => d.deliverable_type === 'long_form') || dels[0];
@@ -156,10 +147,13 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
   const canEdit = hasRole(user, ['admin', 'producer', 'editor']);
   const mainDel = deliverables.find((d) => d.deliverable_type === 'long_form') || deliverables[0];
 
-  const hasVideo = media.some((m) => Boolean(m.width));
+  const hasVideo = media.some((m) => Boolean(m.width) && m.asset_role !== 'clip_export');
   const handoverFiles = media.filter((m) =>
     ['raw_camera', 'audio', 'screen_recording', 'graphics'].includes(String(m.asset_role))
   );
+  const cutSelectableVideos = media
+    .filter((m) => Boolean(m.width) && !['clip_export', 'thumbnail', 'review_proxy'].includes(String(m.asset_role)))
+    .sort((a, b) => (a.asset_role === 'master_export' ? -1 : b.asset_role === 'master_export' ? 1 : 0));
   const isHandoverVerified = handover?.status === 'verified';
 
   async function flash(text: string, tone: 'success' | 'tick' = 'success') {
@@ -184,16 +178,6 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
     await api(`/api/episodes/${episodeId}`, { method: 'DELETE' });
     playTone('tick');
     onNavigate({ page: 'episodes' });
-  }
-
-  async function createNasFolders() {
-    setErr('');
-    try {
-      const res = await api<{ folders: string[] }>(`/api/episodes/${episodeId}/nas-folders`, { method: 'POST' });
-      await flash(`Created ${res.folders.length} episode folders on storage`);
-    } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : 'Could not create folders');
-    }
   }
 
   async function uploadFilesList(files: FileList | File[]) {
@@ -354,11 +338,13 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
     setHandoverBusy(true);
     setErr('');
     try {
+      const autoCams = handoverFiles.filter((m) => m.asset_role === 'raw_camera' || m.asset_role === 'screen_recording').length;
+      const autoAudio = handoverFiles.filter((m) => m.asset_role === 'audio').length;
       await api(`/api/episodes/${episodeId}/handover`, {
         method: 'POST',
         body: {
-          camera_count: Number(cameraCount),
-          audio_track_count: Number(audioCount),
+          camera_count: autoCams,
+          audio_track_count: autoAudio,
           production_notes: prodNotes,
           missing_items_notes: missingNotes,
           has_missing_items: hasMissing,
@@ -382,11 +368,13 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
     setHandoverBusy(true);
     setErr('');
     try {
+      const autoCams = handoverFiles.filter((m) => m.asset_role === 'raw_camera' || m.asset_role === 'screen_recording').length;
+      const autoAudio = handoverFiles.filter((m) => m.asset_role === 'audio').length;
       await api(`/api/episodes/${episodeId}/handover`, {
         method: 'POST',
         body: {
-          camera_count: Number(cameraCount),
-          audio_track_count: Number(audioCount),
+          camera_count: autoCams,
+          audio_track_count: autoAudio,
           production_notes: prodNotes,
           missing_items_notes: '',
           has_missing_items: false,
@@ -417,17 +405,40 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
 
   async function submitNewVersion(e: React.FormEvent) {
     e.preventDefault();
-    if (!verDelId || !verAssetId) return setErr('Choose both a deliverable and a video file');
+    if (!verDelId) return setErr('Choose a deliverable');
+    if (!pendingCutFile && !verAssetId) {
+      return setErr('Drop or choose a video cut file to upload for review');
+    }
     setErr('');
+    setCutBusyText(pendingCutFile ? `Uploading ${pendingCutFile.name}...` : 'Submitting cut...');
     try {
+      let targetAssetId = verAssetId;
+      if (pendingCutFile) {
+        const fd = new FormData();
+        fd.append('episode_id', episodeId);
+        fd.append('asset_role', 'master_export');
+        fd.append('file', pendingCutFile);
+        const up = await api<{ asset: { id: string } }>('/api/media/upload', {
+          method: 'POST',
+          body: fd,
+          isFormData: true,
+        });
+        targetAssetId = up.asset.id;
+        setCutBusyText('Creating review version...');
+      }
       await api(`/api/deliverables/${verDelId}/versions`, {
         method: 'POST',
-        body: { media_asset_id: verAssetId, change_notes: verNotes },
+        body: { media_asset_id: targetAssetId, change_notes: verNotes },
       });
+      setPendingCutFile(null);
+      setVerAssetId('');
       setVerNotes('');
-      await flash('Version submitted for review');
+      setUseExistingCutVideo(false);
+      await flash('Cut uploaded & submitted for review');
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : 'Upload failed');
+      setErr(ex instanceof Error ? ex.message : 'Cut submission failed');
+    } finally {
+      setCutBusyText('');
     }
   }
 
@@ -460,7 +471,7 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
       id: 'footage',
       num: '02',
       label: 'Footage',
-      meta: media.length > 0 ? `${media.length} file${media.length === 1 ? '' : 's'}` : 'Upload raw',
+      meta: handoverFiles.length > 0 ? `${handoverFiles.length} file${handoverFiles.length === 1 ? '' : 's'}` : 'Upload raw',
       done: stageByKey('handover') === 'completed' && stageByKey('verified') === 'completed',
     },
     {
@@ -762,102 +773,10 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
               )}
             </div>
 
-            {/* NAS Folder Location */}
-            <div className="p-3 rounded-xl bg-[#0B111E] border border-white/[0.06] flex items-center justify-between gap-2 text-xs">
-              <div className="min-w-0">
-                <div className="text-[10px] text-slate-500 mb-0.5">Storage Folder (auto-created on upload)</div>
-                <div className="font-mono-tc text-slate-300 truncate">{ep.nas_folder_path as string}</div>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(String(ep.nas_folder_path || ''));
-                    setMsg('Copied NAS folder path');
-                    playTone('tick');
-                  }}
-                  className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-white/10 text-slate-300 cursor-pointer"
-                  title="Copy storage path"
-                >
-                  <ClipboardCopy className="w-3.5 h-3.5" />
-                </button>
-                {canHandover && (
-                  <button
-                    type="button"
-                    onClick={createNasFolders}
-                    className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/10 text-[11px] text-slate-300 flex items-center gap-1 cursor-pointer"
-                    title="Create standard 01-09 NAS subfolders now"
-                  >
-                    <FolderPlus className="w-3.5 h-3.5 text-sky-400" /> Init Folders
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Clean Stepper Counters */}
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div>
-                <label className="block text-slate-400 mb-1.5">Camera Angles</label>
-                <div className="flex items-center rounded-lg bg-[#0B111E] border border-white/10 overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setCameraCount((c) => Math.max(0, c - 1))}
-                    className="px-3 py-2 text-slate-400 hover:text-white hover:bg-white/[0.05] cursor-pointer transition"
-                    aria-label="Decrease camera angles"
-                  >
-                    <Minus className="w-3.5 h-3.5" />
-                  </button>
-                  <input
-                    type="number"
-                    min={0}
-                    value={cameraCount}
-                    onChange={(e) => setCameraCount(Math.max(0, Number(e.target.value) || 0))}
-                    className="w-full text-center py-2 bg-transparent font-mono-tc text-white focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setCameraCount((c) => c + 1)}
-                    className="px-3 py-2 text-slate-400 hover:text-white hover:bg-white/[0.05] cursor-pointer transition"
-                    aria-label="Increase camera angles"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-              <div>
-                <label className="block text-slate-400 mb-1.5">Audio Tracks</label>
-                <div className="flex items-center rounded-lg bg-[#0B111E] border border-white/10 overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setAudioCount((c) => Math.max(0, c - 1))}
-                    className="px-3 py-2 text-slate-400 hover:text-white hover:bg-white/[0.05] cursor-pointer transition"
-                    aria-label="Decrease audio tracks"
-                  >
-                    <Minus className="w-3.5 h-3.5" />
-                  </button>
-                  <input
-                    type="number"
-                    min={0}
-                    value={audioCount}
-                    onChange={(e) => setAudioCount(Math.max(0, Number(e.target.value) || 0))}
-                    className="w-full text-center py-2 bg-transparent font-mono-tc text-white focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setAudioCount((c) => c + 1)}
-                    className="px-3 py-2 text-slate-400 hover:text-white hover:bg-white/[0.05] cursor-pointer transition"
-                    aria-label="Increase audio tracks"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-
             <div>
               <label className="block text-xs text-slate-400 mb-1.5">Handover Notes <span className="text-slate-600">(optional)</span></label>
               <textarea
-                rows={2}
+                rows={4}
                 value={prodNotes}
                 onChange={(e) => setProdNotes(e.target.value)}
                 placeholder="Mic sync notes, camera settings, retakes..."
@@ -975,12 +894,12 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
             )}
           </div>
 
-          {/* Right: Drag-and-Drop Multi-File Upload + Inline Attached Files */}
+          {/* Right: Drag-and-Drop Multi-File Raw Footage Upload */}
           <div className="lg:col-span-6 hud-card p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-base font-semibold text-white">Add Media</h2>
+              <h2 className="font-display text-base font-semibold text-white">Upload Raw Footage</h2>
               <span className="text-[11px] text-slate-400 font-mono-tc">
-                {media.length} file{media.length === 1 ? '' : 's'} attached
+                {handoverFiles.length} file{handoverFiles.length === 1 ? '' : 's'} attached
               </span>
             </div>
 
@@ -993,10 +912,9 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
                   className="w-full"
                   options={[
                     { value: 'raw_camera', label: 'Raw Footage' },
-                    { value: 'audio', label: 'Audio' },
-                    { value: 'graphics', label: 'Graphics' },
-                    { value: 'master_export', label: 'Edit Cut / Export' },
-                    { value: 'thumbnail', label: 'Thumbnail' },
+                    { value: 'audio', label: 'Raw Audio' },
+                    { value: 'screen_recording', label: 'Screen Recording' },
+                    { value: 'graphics', label: 'Graphics / Assets' },
                   ]}
                 />
               </div>
@@ -1027,10 +945,10 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
               <input type="file" multiple onChange={handleFileUpload} className="hidden" disabled={Boolean(uploadingText)} />
               <Upload className={`w-6 h-6 mx-auto mb-2 ${dragOver ? 'text-sky-300' : 'text-sky-400'}`} />
               <div className="text-xs font-medium text-white">
-                {uploadingText || (dragOver ? 'Drop files here to upload' : 'Drop files here or click to browse')}
+                {uploadingText || (dragOver ? 'Drop raw files here to upload' : 'Drop raw footage here or click to browse')}
               </div>
               <div className="text-[11px] text-slate-500 mt-1">
-                Supports multiple video, audio, or graphics files · Auto-checked with SHA-256
+                Raw camera cards, audio tracks, or graphics · Final cuts upload in 03 Cuts & Review
               </div>
             </label>
 
@@ -1063,18 +981,18 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
               )}
             </div>
 
-            {/* Inline list of files attached to this episode */}
+            {/* Inline list of raw production files attached to this episode */}
             <div className="pt-2 border-t border-white/[0.07] space-y-2">
               <div className="text-[11px] text-slate-400">
-                Attached Files ({media.length})
+                Raw Footage & Production Files ({handoverFiles.length})
               </div>
-              {media.length === 0 ? (
+              {handoverFiles.length === 0 ? (
                 <div className="p-3.5 rounded-xl bg-[#0B111E] border border-white/[0.05] text-center text-[11px] text-slate-500">
-                  No files uploaded yet. Add footage above to unlock verification & Clip Factory.
+                  No raw footage uploaded yet. Add camera or audio files above to unlock verification & Clip Factory.
                 </div>
               ) : (
                 <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
-                  {media.map((m) => (
+                  {handoverFiles.map((m) => (
                     <div
                       key={m.id as string}
                       className="px-3 py-2 rounded-lg bg-[#0B111E] border border-white/[0.06] flex items-center justify-between gap-2 text-xs"
@@ -1117,10 +1035,10 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
           </div>
         </div>
 
-        {/* Full Media Management Table (Proxies & Backup Verification right inside Footage stage!) */}
-        {media.length > 0 && (
+        {/* Raw Footage Management Table (Proxies & Backup Verification — excludes rendered clips/cuts/thumbnails) */}
+        {handoverFiles.length > 0 && (
           <div className="hud-card p-5 space-y-3">
-            <h3 className="font-display text-sm font-semibold text-white">All Episode Media, Proxies & Backups</h3>
+            <h3 className="font-display text-sm font-semibold text-white">Raw Footage, Proxies & Backups</h3>
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-white/[0.07] text-slate-400">
@@ -1132,7 +1050,7 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
                 </tr>
               </thead>
               <tbody>
-                {media.map((m) => (
+                {handoverFiles.map((m) => (
                   <tr key={m.id as string} className="border-b border-white/[0.05]">
                     <td className="py-3 font-medium text-white">{m.file_name as string}</td>
                     <td className="py-3 text-slate-300">{prettyStatus(m.asset_role as string)}</td>
@@ -1220,26 +1138,125 @@ export function EpisodeWorkspacePage({ user, episodeId, initialTab, onNavigate }
           </div>
 
           {canEdit && (
-            <form onSubmit={submitNewVersion} className="lg:col-span-5 hud-card p-5 space-y-3 text-xs">
-              <h2 className="font-display text-base font-semibold text-white flex items-center gap-2">
-                <FileVideo className="w-4 h-4 text-sky-400" /> Submit New Cut
-              </h2>
-              <Select
-                value={verDelId}
-                onChange={setVerDelId}
-                className="w-full"
-                options={deliverables.filter((d) => d.deliverable_type !== 'thumbnail').map((d) => ({ value: d.id as string, label: d.title as string }))}
+            <form onSubmit={submitNewVersion} className="lg:col-span-5 hud-card p-5 space-y-3.5 text-xs">
+              <div>
+                <h2 className="font-display text-base font-semibold text-white flex items-center gap-2">
+                  <FileVideo className="w-4 h-4 text-sky-400" /> Upload & Submit New Cut
+                </h2>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Upload your edited export directly here to start a Frame.io-style review version.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-slate-400 mb-1">Deliverable</label>
+                <Select
+                  value={verDelId}
+                  onChange={setVerDelId}
+                  className="w-full"
+                  options={deliverables.filter((d) => d.deliverable_type !== 'thumbnail').map((d) => ({ value: d.id as string, label: d.title as string }))}
+                />
+              </div>
+
+              {!useExistingCutVideo ? (
+                <label
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setCutDragOver(true);
+                  }}
+                  onDragLeave={() => setCutDragOver(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setCutDragOver(false);
+                    const f = e.dataTransfer.files?.[0];
+                    if (f) {
+                      setPendingCutFile(f);
+                      setVerAssetId('');
+                    }
+                  }}
+                  className={`block border-2 border-dashed rounded-xl p-5 text-center cursor-pointer transition ${
+                    cutDragOver
+                      ? 'border-emerald-400 bg-emerald-500/10'
+                      : pendingCutFile
+                        ? 'border-emerald-400/50 bg-emerald-500/5'
+                        : 'border-white/15 hover:border-sky-400/60 bg-[#0B111E]/70'
+                  }`}
+                >
+                  <input
+                    type="file"
+                    accept="video/*"
+                    className="hidden"
+                    disabled={Boolean(cutBusyText)}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) {
+                        setPendingCutFile(f);
+                        setVerAssetId('');
+                      }
+                      e.target.value = '';
+                    }}
+                  />
+                  <Upload className={`w-5 h-5 mx-auto mb-1.5 ${pendingCutFile ? 'text-emerald-400' : 'text-sky-400'}`} />
+                  {pendingCutFile ? (
+                    <div className="space-y-0.5">
+                      <div className="font-semibold text-emerald-200 truncate px-2">{pendingCutFile.name}</div>
+                      <div className="text-[10px] text-slate-400 font-mono-tc">
+                        {formatBytes(pendingCutFile.size)} · Click to swap file
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <div className="font-medium text-white">Drop edited MP4 / MOV cut here or click to browse</div>
+                      <div className="text-[10px] text-slate-500 mt-1">Uploads directly as Master Export & creates the next version</div>
+                    </div>
+                  )}
+                </label>
+              ) : (
+                <div>
+                  <label className="block text-slate-400 mb-1">Existing Episode Video</label>
+                  <Select
+                    value={verAssetId}
+                    onChange={(v) => {
+                      setVerAssetId(v);
+                      setPendingCutFile(null);
+                    }}
+                    className="w-full"
+                    placeholder="Choose existing video..."
+                    options={cutSelectableVideos.map((m) => ({
+                      value: m.id as string,
+                      label: `${m.file_name as string} (${prettyStatus(m.asset_role as string)})`,
+                    }))}
+                  />
+                </div>
+              )}
+
+              {cutSelectableVideos.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUseExistingCutVideo((v) => !v);
+                    setPendingCutFile(null);
+                    setVerAssetId('');
+                  }}
+                  className="text-[11px] text-sky-400 hover:text-sky-300 cursor-pointer"
+                >
+                  {useExistingCutVideo ? '← Upload a new cut file instead' : 'Or pick an already-uploaded video from this episode'}
+                </button>
+              )}
+
+              <textarea
+                rows={2}
+                value={verNotes}
+                onChange={(e) => setVerNotes(e.target.value)}
+                placeholder="What changed in this cut? (e.g. tightened intro, color grade, sound mix)"
+                className="w-full px-3 py-2 rounded-xl bg-[#0B111E] border border-white/10 focus:outline-none focus:border-sky-400/60"
               />
-              <Select
-                value={verAssetId}
-                onChange={setVerAssetId}
-                className="w-full"
-                placeholder="Choose video file..."
-                options={media.filter((m) => Boolean(m.width)).map((m) => ({ value: m.id as string, label: m.file_name as string }))}
-              />
-              <textarea rows={2} value={verNotes} onChange={(e) => setVerNotes(e.target.value)} placeholder="What changed in this cut?" className="w-full px-3 py-2 rounded-xl bg-[#0B111E] border border-white/10" />
-              <button type="submit" className="w-full py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#070A12] font-semibold cursor-pointer">
-                Submit for Review
+              <button
+                type="submit"
+                disabled={Boolean(cutBusyText) || (!pendingCutFile && !verAssetId)}
+                className="w-full py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 disabled:bg-white/[0.05] disabled:text-slate-500 disabled:cursor-not-allowed text-[#070A12] font-semibold cursor-pointer transition"
+              >
+                {cutBusyText || (pendingCutFile ? 'Upload & Submit for Review' : 'Submit for Review')}
               </button>
             </form>
           )}

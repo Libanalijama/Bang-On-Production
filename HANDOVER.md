@@ -1,7 +1,7 @@
 # Handover — Current Project State
 
-**Last Updated:** 2026-11-25 (v0.4.0 — Real Whisper Metal ASR, YuNet Face Tracking, Hook-First Psychology Clipping, Multi-Track Clip Timeline Editor, Customizable Shows, Unified Episode Rail & Interactive Spotlight Tour)
-**Current Stage:** Stages 1–7 + v0.4.0 Creator Studio & Real Local AI Engine Verified Passing (8/8 E2E Tests Green)
+**Last Updated:** 2026-11-26 (v0.5.0 — Smart Jump-Cut Story Assembly AI Clipping, Bulk Delete Clips, Clean Separated Raw Footage vs Final Cuts, Fixed Double Captions & Audio Bleed, Role-Tailored Dashboards & Real-Data XP Leveling)
+**Current Stage:** Stages 1–7 + v0.5.0 Creator Studio & Real Local AI Engine Verified Passing (8/8 E2E Tests Green)
 
 ## What Is Built & Verified Working
 1. **Backend API (`apps/api`):**

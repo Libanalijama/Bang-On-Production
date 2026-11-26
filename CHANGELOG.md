@@ -2,6 +2,24 @@
 
 All notable changes to the Bang On Post-Production Management Platform are documented here.
 
+## [0.5.0] — 2026-11-26
+
+### Smart Story Jump-Cut AI Clipping, Role-Tailored Workspaces, Personal XP Leveling & Clean Handover/Cuts Flow
+- **Bulk Delete Clips (`apps/api/src/routes/clips.ts`, `apps/web/src/pages/ShortFormStudioPage.tsx`):** Added `Select All / Clear Selection` and a red **`Delete (N)`** batch action to Clip Factory (`POST /api/clips/batch-action` with `action: 'delete'`), safely skipping any clip tied to a scheduled/published post.
+- **Cleaner Footage Handover & Separated Final Cuts (`apps/web/src/pages/EpisodeWorkspacePage.tsx`):**
+  - Removed `Init Folders` / storage path clutter and manual `Camera Angles` / `Audio Tracks` steppers from `02 Footage` (counts are now auto-derived silently behind the scenes).
+  - Restricted `02 Footage` strictly to raw production files (`Raw Footage`, `Raw Audio`, `Screen Recording`, `Graphics / Assets`) — rendered clips, thumbnails, and edit exports no longer pollute the Footage Handover file list or badge count.
+  - Added a direct 1-step **Upload & Submit New Cut** drag-and-drop uploader directly inside `03 Cuts & Review` (`master_export` + Review Version creation in one click).
+- **Fixed Double Captions & Background Audio Bleed (`ClipTimelineEditor.tsx`, `ShortFormStudioPage.tsx`):**
+  - Live HTML captions/B-roll preview overlays now render ONLY in `Raw Source` preview mode — never doubled on top of already burned-in `Rendered Output` captions.
+  - Clicking `Edit Timeline` immediately pauses every playing clip card `<video>` on the Clip Factory page so no background audio bleeds behind the editor.
+- **Multi-Segment Smart Jump-Cut / Story Assembly AI Clipping (`services/media-worker/worker.py`, `ClipTimelineEditor.tsx`):**
+  - AI Clip Factory now scans wider story arcs (up to ~82s), detects and skips boring middle filler/tangents, and stitches Setup → Core → Payoff beats (`timeline_config.segments`) seamlessly via multi-segment FFmpeg `concat` + beat-synced Pillow RGBA karaoke captions (with Cold-Open Hook at `0:00`).
+  - Added full **Story Beats** editing directly inside the Clip Timeline Editor (toggle beats on/off, adjust In/Out per beat, add a cut, or grab another spoken moment from the episode transcript).
+- **Role-Tailored Workspaces & Real-Data Personal XP Leveling (`gamification.ts`, `production.ts`, `AppShell.tsx`, `DashboardPage.tsx`, `LoginScreen.tsx`):**
+  - Every role (`Admin/Producer`, `Editor`, `Camera Crew`, `Publisher`, `Reviewer`) now gets an uncluttered, role-filtered sidebar and dedicated dashboard showing only what matters to their job.
+  - Added a real-data XP & Leveling progression system (`computeUserLevelProfile` & `computeStudioLevel`) with role-specific rank titles (`Camera Operator`, `Senior Editor`, `Distribution Lead`, `Network Director`, etc.) and an expandable **"How XP was earned"** breakdown backed 100% by real verified database completions.
+
 ## [0.4.0] — 2026-11-25
 
 ### Major AI Clipping, Timeline Studio & Creator UX Overhaul (Full 9-Page Feedback Release)

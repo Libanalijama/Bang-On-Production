@@ -8,11 +8,11 @@ interface Props {
 }
 
 const QUICK_ACCOUNTS = [
-  { label: 'Liban (Admin / Producer)', email: 'liban@bangon.tv' },
-  { label: 'Maya (Editor)', email: 'maya@bangon.tv' },
-  { label: 'Sam (Camera Crew)', email: 'camera@bangon.tv' },
-  { label: 'Priya (Content / Publisher)', email: 'priya@bangon.tv' },
-  { label: 'Jordan (Reviewer)', email: 'jordan@bangon.tv' },
+  { label: 'Liban · Full Studio (Admin)', email: 'liban@bangon.tv' },
+  { label: 'Maya · Editor View', email: 'maya@bangon.tv' },
+  { label: 'Sam · Camera Crew View', email: 'camera@bangon.tv' },
+  { label: 'Priya · Publishing View', email: 'priya@bangon.tv' },
+  { label: 'Jordan · Reviewer View', email: 'jordan@bangon.tv' },
 ];
 
 export function LoginScreen({ onLoggedIn }: Props) {
